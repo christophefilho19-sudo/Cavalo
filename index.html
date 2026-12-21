@@ -20,6 +20,13 @@
   .hidden { display: none !important; }
   h1 { font-size: clamp(2.2rem, 7vw, 3.8rem); letter-spacing: 3px; color: #f6d365; text-shadow: 0 4px 14px rgba(0,0,0,0.7); margin-bottom: 8px; }
   p.sub { color: #e8dcc8; margin-bottom: 24px; font-size: 1rem; max-width: 420px; }
+  .version-tag {
+    position: fixed; bottom: 10px; right: 12px;
+    background: rgba(0,0,0,0.5); color: #f6d365;
+    padding: 5px 10px; border-radius: 8px; font-size: 0.78rem;
+    border: 1px solid rgba(246, 211, 101, 0.35);
+    pointer-events: none; z-index: 55;
+  }
   .btn-group { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 300px; }
   button.menu-btn {
     padding: 14px 20px; font-size: 1.05rem; font-weight: 700; border: none; border-radius: 12px;
@@ -142,6 +149,7 @@
     <button class="menu-btn" onclick="chooseDevice('pc')">💻 PC</button>
     <button class="menu-btn secondary" onclick="chooseDevice('mobile')">📱 CELULAR</button>
   </div>
+  <div class="version-tag">Versão: Joystick corrigido</div>
 </div>
 
 <div id="menu-screen" class="overlay hidden">
@@ -151,6 +159,7 @@
     <button class="menu-btn" onclick="startSolo()">Jogar Sozinho</button>
     <button class="menu-btn secondary" onclick="showMultiplayer()">Multiplayer</button>
   </div>
+  <div class="version-tag">Versão: Joystick corrigido</div>
 </div>
 
 <div id="mp-screen" class="overlay hidden">
@@ -163,6 +172,7 @@
     <button class="menu-btn secondary" style="background:#555;" onclick="backToMenu()">Voltar</button>
   </div>
   <div id="net-error"></div>
+  <div class="version-tag">Versão: Joystick corrigido</div>
 </div>
 
 <div id="hud" class="hidden">
@@ -210,7 +220,8 @@
     <button class="circle-btn" id="btn-horse" title="Subir / Correr com cavalo">🏇</button>
     <button class="circle-btn" id="btn-dismount" title="Sair do cavalo">🚶‍♂️</button>
   </div>
- <script>
+</div>
+<script>
 const ROOM_PREFIX = "CVLMT2026_";
 const CYCLE_DURATION = 420;
 let deviceMode = "pc", isMultiplayer = false, isHost = false, roomCode = "";
@@ -560,22 +571,17 @@ function toggleInventory() {
   document.getElementById("inv-panel").classList.toggle("hidden", !invOpen);
 }
 function equipStructure(kind) {
-  removeMode = false;
-  equippedKind = kind;
-  invOpen = false;
+  removeMode = false; equippedKind = kind; invOpen = false;
   document.getElementById("inv-panel").classList.add("hidden");
   document.getElementById("equip-bar").classList.remove("hidden");
   previewMesh.visible = true;
 }
 function cancelEquip() {
-  equippedKind = null;
-  previewMesh.visible = false;
+  equippedKind = null; previewMesh.visible = false;
   document.getElementById("equip-bar").classList.add("hidden");
 }
 function startRemoveMode() {
-  cancelEquip();
-  removeMode = true;
-  invOpen = false;
+  cancelEquip(); removeMode = true; invOpen = false;
   document.getElementById("inv-panel").classList.add("hidden");
   showToast("Clique em uma cerca ou porteira para remover!");
 }
@@ -733,8 +739,10 @@ function tryLassoOrInteract(isRightClick) {
   }
 }
 
+// === CONTROLES (JOYSTICK MULTITOUCH CORRIGIDO) ===
 const keys = {};
-let joyVec = { x: 0, y: 0 }, lookTouchId = null, lastTouchX = 0, lastTouchY = 0;
+let joyVec = { x: 0, y: 0 }, joyTouchId = null, lookTouchId = null, lastTouchX = 0, lastTouchY = 0;
+
 function setupControls() {
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase(); keys[k] = true;
@@ -742,6 +750,7 @@ function setupControls() {
   });
   window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
   renderer.domElement.addEventListener("contextmenu", (e) => { e.preventDefault(); tryLassoOrInteract(true); });
+
   if (deviceMode === "pc") {
     renderer.domElement.addEventListener("mousedown", (e) => {
       if (invOpen) return;
@@ -756,25 +765,81 @@ function setupControls() {
       }
     });
   } else {
+    // Joystick com ID próprio de dedo (não interfere na câmera!)
     const zone = document.getElementById("joystick-zone"), knob = document.getElementById("joystick-knob");
-    zone.addEventListener("touchstart", (e) => { e.preventDefault(); moveJoy(e.touches[0]); }, { passive: false });
-    zone.addEventListener("touchmove", (e) => { e.preventDefault(); moveJoy(e.touches[0]); }, { passive: false });
-    zone.addEventListener("touchend", () => { joyVec = { x: 0, y: 0 }; knob.style.transform = "translate(0px, 0px)"; });
+    zone.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      if (joyTouchId !== null) return;
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+      moveJoy(t);
+    }, { passive: false });
+    zone.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          moveJoy(t);
+          break;
+        }
+      }
+    }, { passive: false });
+    const resetJoy = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          joyTouchId = null;
+          joyVec = { x: 0, y: 0 };
+          knob.style.transform = "translate(0px, 0px)";
+          break;
+        }
+      }
+    };
+    zone.addEventListener("touchend", resetJoy);
+    zone.addEventListener("touchcancel", resetJoy);
     function moveJoy(t) {
-      const r = zone.getBoundingClientRect(); let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
-      const maxR = 44, d = Math.hypot(dx, dy); if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-      knob.style.transform = `translate(${dx}px, ${dy}px)`; joyVec.x = dx / maxR; joyVec.y = dy / maxR;
+      const r = zone.getBoundingClientRect();
+      let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+      const maxR = 44, d = Math.hypot(dx, dy);
+      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / maxR; joyVec.y = dy / maxR;
     }
-    const lookZone = document.getElementById("look-zone"); let touchMoved = false;
-    lookZone.addEventListener("touchstart", (e) => { const t = e.changedTouches[0]; lookTouchId = t.identifier; lastTouchX = t.clientX; lastTouchY = t.clientY; touchMoved = false; }, { passive: true });
+
+    // Câmera com ID próprio de dedo (independente do joystick!)
+    const lookZone = document.getElementById("look-zone");
+    let touchMoved = false;
+    lookZone.addEventListener("touchstart", (e) => {
+      if (lookTouchId !== null) return;
+      const t = e.changedTouches[0];
+      lookTouchId = t.identifier;
+      lastTouchX = t.clientX;
+      lastTouchY = t.clientY;
+      touchMoved = false;
+    }, { passive: true });
     lookZone.addEventListener("touchmove", (e) => {
-      for (const t of e.changedTouches) if (t.identifier === lookTouchId) {
-        const dx = t.clientX - lastTouchX, dy = t.clientY - lastTouchY; if (Math.hypot(dx, dy) > 3) touchMoved = true;
-        player.yaw -= dx * 0.006; player.pitch = Math.max(-0.95, Math.min(0.85, player.pitch - dy * 0.005));
-        lastTouchX = t.clientX; lastTouchY = t.clientY;
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) {
+          const dx = t.clientX - lastTouchX, dy = t.clientY - lastTouchY;
+          if (Math.hypot(dx, dy) > 3) touchMoved = true;
+          player.yaw -= dx * 0.006;
+          player.pitch = Math.max(-0.95, Math.min(0.85, player.pitch - dy * 0.005));
+          lastTouchX = t.clientX;
+          lastTouchY = t.clientY;
+          break;
+        }
       }
     }, { passive: true });
-    lookZone.addEventListener("touchend", () => { if (!touchMoved) tryLassoOrInteract(false); lookTouchId = null; });
+    const endLook = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) {
+          if (!touchMoved) tryLassoOrInteract(false);
+          lookTouchId = null;
+          break;
+        }
+      }
+    };
+    lookZone.addEventListener("touchend", endLook);
+    lookZone.addEventListener("touchcancel", endLook);
+
     document.getElementById("btn-horse").addEventListener("touchstart", (e) => { e.preventDefault(); handleHorseAction(); });
     document.getElementById("btn-dismount").addEventListener("touchstart", (e) => { e.preventDefault(); handleDismount(); });
     document.getElementById("btn-jump").addEventListener("touchstart", (e) => { e.preventDefault(); handleJump(); });
@@ -800,7 +865,6 @@ function handleDismount() {
 }
 function handleJump() { if (player.onGround) { player.vy = player.mounted ? 11.5 : 8.2; player.onGround = false; } }
 
-// Colisão fina em caixa para cercas/porteiras + circular para casas/árvores
 function resolveCollisions(nx, nz, rad) {
   for (const c of colliders) {
     if (c.active === false) continue;
@@ -933,4 +997,3 @@ function animate(now) {
 </script>
 </body>
 </html>
-</div>
