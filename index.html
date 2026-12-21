@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Cavalemtion</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+  body, html { width: 100%; height: 100%; overflow: hidden; background: #1a2634; font-family: system-ui, -apple-system, sans-serif; color: #fff; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  /* Telas de Menu */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50;
+    background: linear-gradient(135deg, rgba(20,35,28,0.92), rgba(45,35,22,0.92));
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px; text-align: center;
+  }
+  .hidden { display: none !important; }
+  h1 { font-size: clamp(2.2rem, 7vw, 3.8rem); letter-spacing: 2px; color: #f6d365; text-shadow: 0 4px 14px rgba(0,0,0,0.6); margin-bottom: 8px; }
+  p.sub { color: #d8e2dc; margin-bottom: 24px; font-size: 1rem; max-width: 420px; }
+  .btn-group { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 300px; }
+  button.menu-btn {
+    padding: 14px 20px; font-size: 1.05rem; font-weight: 700; border: none; border-radius: 12px;
+    background: #e09f3e; color: #1b1b1b; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    transition: transform 0.1s, background 0.2s;
+  }
+  button.menu-btn:active { transform: scale(0.96); }
+  button.menu-btn.secondary { background: #335c67; color: #fff; }
+  input.code-input {
+    padding: 12px; font-size: 1.3rem; text-align: center; letter-spacing: 4px; text-transform: uppercase;
+    border-radius: 10px; border: 2px solid #f6d365; background: rgba(0,0,0,0.45); color: #fff; width: 100%; max-width: 300px; margin-bottom: 10px;
+  }
+  #net-error {
+    margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: rgba(200, 40, 40, 0.85);
+    color: #fff; font-size: 0.9rem; max-width: 340px; word-break: break-word; display: none;
+  }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
+  #pc-tutorial {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.62); padding: 8px 16px; border-radius: 10px;
+    font-size: 0.85rem; color: #f6d365; border: 1px solid rgba(255,255,255,0.2); text-align: center;
+  }
+  #room-badge {
+    position: fixed; top: 10px; right: 12px; background: rgba(0,0,0,0.65);
+    padding: 6px 12px; border-radius: 8px; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.2);
+  }
+  #time-badge {
+    position: fixed; top: 10px; left: 12px; background: rgba(0,0,0,0.65);
+    padding: 6px 12px; border-radius: 8px; font-size: 0.85rem; border: 1px solid rgba(255,255,255,0.2);
+  }
+  #toast {
+    position: fixed; top: 58px; left: 50%; transform: translateX(-50%);
+    background: rgba(20, 120, 60, 0.9); color: #fff; padding: 8px 18px; border-radius: 20px;
+    font-weight: 600; font-size: 0.95rem; opacity: 0; transition: opacity 0.3s; pointer-events: none;
+  }
+  #sleep-msg {
+    position: fixed; bottom: 26%; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.75); color: #7ae582; padding: 10px 18px; border-radius: 12px;
+    font-weight: 700; font-size: 1rem; border: 1px solid #7ae582; display: none; text-align: center;
+  }
+  #hud-error {
+    position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%);
+    background: rgba(190,30,30,0.9); color: #fff; padding: 6px 12px; border-radius: 8px;
+    font-size: 0.8rem; max-width: 90%; display: none; text-align: center;
+  }
+
+  /* Controles Celular */
+  #mobile-controls { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
+  #joystick-zone {
+    position: fixed; bottom: 22px; left: 22px; width: 126px; height: 126px;
+    border-radius: 50%; background: rgba(255,255,255,0.12); border: 2px solid rgba(255,255,255,0.35);
+    pointer-events: auto; display: flex; align-items: center; justify-content: center;
+  }
+  #joystick-knob {
+    width: 52px; height: 52px; border-radius: 50%; background: rgba(246, 211, 101, 0.78);
+    border: 2px solid #fff; transform: translate(0, 0); pointer-events: none;
+  }
+  #look-zone {
+    position: fixed; top: 0; right: 0; width: 55%; height: 100%; pointer-events: auto; z-index: 25;
+  }
+  #action-buttons {
+    position: fixed; bottom: 22px; right: 18px; display: flex; flex-direction: column;
+    gap: 12px; align-items: center; pointer-events: auto; z-index: 35;
+  }
+  .circle-btn {
+    width: clamp(58px, 14vw, 72px); height: clamp(58px, 14vw, 72px);
+    border-radius: 50%; border: 2px solid rgba(255,255,255,0.7);
+    background: rgba(0,0,0,0.48); color: #fff; font-size: clamp(1.3rem, 5vw, 1.8rem);
+    display: flex; align-items: center; justify-content: center; cursor: pointer;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.4);
+  }
+  .circle-btn.jump-btn { font-size: 0.85rem; font-weight: 800; background: rgba(51, 92, 103, 0.75); }
+  .circle-btn:active { transform: scale(0.92); background: rgba(224,159,62,0.85); }
+  .circle-btn.active { background: rgba(76, 175, 80, 0.8); border-color: #b7ffba; }
+</style>
+</head>
+<body>
+
+<!-- Tela 1: Escolha de Dispositivo -->
+<div id="device-screen" class="overlay">
+  <h1>CAVALEMTION</h1>
+  <p class="sub">Escolha como você está jogando:</p>
+  <div class="btn-group">
+    <button class="menu-btn" onclick="chooseDevice('pc')">💻 PC</button>
+    <button class="menu-btn secondary" onclick="chooseDevice('mobile')">📱 CELULAR</button>
+  </div>
+</div>
+
+<!-- Tela 2: Menu Principal -->
+<div id="menu-screen" class="overlay hidden">
+  <h1>CAVALEMTION</h1>
+  <p class="sub">Campo aberto, cavalos, obstáculos, estábulo e multiplayer crossplay!</p>
+  <div class="btn-group">
+    <button class="menu-btn" onclick="startSolo()">Jogar Sozinho</button>
+    <button class="menu-btn secondary" onclick="showMultiplayer()">Multiplayer</button>
+  </div>
+</div>
+
+<!-- Tela 3: Multiplayer -->
+<div id="mp-screen" class="overlay hidden">
+  <h1>MULTIPLAYER</h1>
+  <p class="sub">Crie uma sala ou digite o código de 6 caracteres do seu amigo.</p>
+  <div class="btn-group">
+    <button class="menu-btn" onclick="createRoom()">Criar Sala</button>
+    <input type="text" id="join-code" class="code-input" maxlength="6" placeholder="CÓDIGO">
+    <button class="menu-btn secondary" onclick="joinRoom()">Entrar</button>
+    <button class="menu-btn secondary" style="background:#555;" onclick="backToMenu()">Voltar</button>
+  </div>
+  <div id="net-error"></div>
+</div>
+
+<!-- HUD do Jogo -->
+<div id="hud" class="hidden">
+  <div id="time-badge">☀️ Dia 07:00</div>
+  <div id="room-badge" class="hidden">Sala: ------</div>
+  <div id="pc-tutorial" class="hidden">
+    Mover: <b>WASD</b> | Olhar: <b>Mouse</b> | Subir/Correr no cavalo: <b>E</b> | Sair do cavalo: <b>R</b> | Pular: <b>Espaço</b>
+  </div>
+  <div id="toast"></div>
+  <div id="sleep-msg"></div>
+  <div id="hud-error"></div>
+</div>
+
+<!-- Controles Mobile -->
+<div id="mobile-controls" class="hidden">
+  <div id="look-zone"></div>
+  <div id="joystick-zone"><div id="joystick-knob"></div></div>
+  <div id="action-buttons">
+    <button class="circle-btn jump-btn" id="btn-jump">PULAR</button>
+    <button class="circle-btn" id="btn-horse" title="Subir / Correr com cavalo">🏇</button>
+    <button class="circle-btn" id="btn-dismount" title="Sair do cavalo">🚶‍♂️</button>
+  </div>
+</div>
+<script>
+// === CONFIGURAÇÃO GERAL ===
+const ROOM_PREFIX = "CVLMT2026_";
+const CYCLE_DURATION = 420; // 7 minutos = 420 segundos para cada fase (dia ou noite)
+let deviceMode = "pc";
+let isMultiplayer = false;
+let isHost = false;
+let roomCode = "";
+
+// === ESTADO DO REDE (PEERJS) ===
+let peer = null;
+let connections = {}; // peerId -> DataConnection
+let remotePlayers = {}; // peerId -> { group, horseGroup, body, legs, sleeping, pos, rotY, mounted, speed, phase }
+
+function showNetError(msg) {
+  const e1 = document.getElementById("net-error");
+  const e2 = document.getElementById("hud-error");
+  e1.textContent = "Erro de rede: " + msg;
+  e1.style.display = "block";
+  e2.textContent = "Erro de rede: " + msg;
+  e2.style.display = "block";
+  setTimeout(() => { e2.style.display = "none"; }, 8000);
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.style.opacity = "1";
+  setTimeout(() => { t.style.opacity = "0"; }, 3500);
+}
+
+function randomCode(len = 6) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "";
+  for (let i = 0; i < len; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
+function createPeerInstance(id) {
+  return new Peer(id, {
+    host: '0.peerjs.com',
+    port: 443,
+    secure: true,
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
+        { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' }
+      ]
+    }
+  });
+}
+
+function setupConnection(conn) {
+  conn.on('open', () => {
+    connections[conn.peer] = conn;
+    showToast("Usuario Entrou no jogo");
+    conn.send({ type: 'welcome', isDay, cycleTimer });
+    if (isHost) {
+      broadcast({ type: 'peer_list', peers: Object.keys(connections) });
+    }
+  });
+
+  conn.on('data', (data) => {
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'state') {
+      updateRemotePlayer(conn.peer, data);
+      if (isHost) {
+        data.from = conn.peer;
+        broadcastExcept(conn.peer, { type: 'relay_state', payload: data, id: conn.peer });
+      }
+    } else if (data.type === 'relay_state') {
+      if (data.id !== peer.id) updateRemotePlayer(data.id, data.payload);
+    } else if (data.type === 'welcome' || data.type === 'time_sync') {
+      isDay = data.isDay;
+      cycleTimer = data.cycleTimer;
+    } else if (data.type === 'sleep_advance') {
+      triggerDayNightTransition(data.isDay);
+    }
+  });
+
+  conn.on('close', () => {
+    removeRemotePlayer(conn.peer);
+    delete connections[conn.peer];
+  });
+
+  conn.on('error', (err) => {
+    showNetError(err.message || err.type || String(err));
+  });
+}
+
+function broadcast(msg) {
+  Object.values(connections).forEach(c => { if (c.open) c.send(msg); });
+}
+function broadcastExcept(skipId, msg) {
+  Object.keys(connections).forEach(id => {
+    if (id !== skipId && connections[id].open) connections[id].send(msg);
+  });
+}
+
+// === MENUS ===
+function chooseDevice(mode) {
+  deviceMode = mode;
+  document.getElementById("device-screen").classList.add("hidden");
+  document.getElementById("menu-screen").classList.remove("hidden");
+}
+
+function showMultiplayer() {
+  document.getElementById("menu-screen").classList.add("hidden");
+  document.getElementById("mp-screen").classList.remove("hidden");
+  document.getElementById("net-error").style.display = "none";
+}
+
+function backToMenu() {
+  document.getElementById("mp-screen").classList.add("hidden");
+  document.getElementById("menu-screen").classList.remove("hidden");
+}
+
+function startSolo() {
+  isMultiplayer = false;
+  enterGame();
+}
+
+function createRoom() {
+  isMultiplayer = true;
+  isHost = true;
+  roomCode = randomCode(6);
+  const fullId = ROOM_PREFIX + roomCode;
+  document.getElementById("net-error").style.display = "none";
+
+  peer = createPeerInstance(fullId);
+  peer.on('open', () => {
+    enterGame();
+    document.getElementById("room-badge").textContent = "Sala: " + roomCode;
+    document.getElementById("room-badge").classList.remove("hidden");
+  });
+  peer.on('connection', (conn) => setupConnection(conn));
+  peer.on('error', (err) => showNetError(err.message || err.type || String(err)));
+}
+
+function joinRoom() {
+  const code = document.getElementById("join-code").value.trim().toUpperCase();
+  if (code.length < 4) {
+    showNetError("Digite um código válido de 6 caracteres.");
+    return;
+  }
+  isMultiplayer = true;
+  isHost = false;
+  roomCode = code;
+  document.getElementById("net-error").style.display = "none";
+
+  peer = createPeerInstance(undefined);
+  peer.on('open', () => {
+    const conn = peer.connect(ROOM_PREFIX + roomCode, { serialization: 'json', reliable: true });
+    setupConnection(conn);
+    enterGame();
+    document.getElementById("room-badge").textContent = "Sala: " + roomCode;
+    document.getElementById("room-badge").classList.remove("hidden");
+  });
+  peer.on('error', (err) => showNetError(err.message || err.type || String(err)));
+}
+
+// === CENA 3D (THREE.JS) ===
+let scene, camera, renderer, sunLight, hemiLight;
+let isDay = true;
+let cycleTimer = 0;
+let transitioning = false;
+let transProgress = 0;
+let targetIsDay = true;
+
+// Jogador local
+const player = {
+  x: 0, y: 0, z: 12,
+  vy: 0,
+  yaw: 0, pitch: 0,
+  onGround: true,
+  mounted: false,
+  galloping: false,
+  sleeping: false,
+  animPhase: 0
+};
+
+// Cavalo local (visível quando você está fora dele)
+let localHorseObj = null;
+const localHorsePos = { x: 4, z: 8, yaw: Math.PI / 2 };
+
+// Objetos do mundo
+const sleepCirclePos = { x: -16, z: -12, radius: 3.2 };
+let sleepCircleMesh = null;
+const obstacles = [];
+let gameStarted = false;
+
+function initThree() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87ceeb);
+  scene.fog = new THREE.FogExp2(0x87ceeb, 0.0085);
+
+  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 220);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+  document.body.appendChild(renderer.domElement);
+
+  hemiLight = new THREE.HemisphereLight(0xffffff, 0x4b7040, 0.85);
+  scene.add(hemiLight);
+
+  sunLight = new THREE.DirectionalLight(0xfff4d6, 1.0);
+  sunLight.position.set(40, 60, 20);
+  scene.add(sunLight);
+
+  // Chão (campo aberto)
+  const groundGeo = new THREE.PlaneGeometry(240, 240);
+  const groundMat = new THREE.MeshLambertMaterial({ color: 0x5f8f45 });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  // Casinhas de interior
+  createHouse(18, -14, 0xc8a97e, 0x8b4513);
+  createHouse(32, -2, 0xd8c3a5, 0x7a3e2e);
+  createHouse(-30, 14, 0xc9b79c, 0x6b4423);
+
+  // Estábulo pequeno para dormir
+  createStable(-16, -12);
+
+  // Área de obstáculos de cavalo
+  for (let i = 0; i < 4; i++) {
+    createObstacle(0, -10 - i * 11);
+  }
+
+  // Árvores simples estilizadas
+  const treeCoords = [[-22, 18], [26, 20], [-36, -18], [38, -22], [12, 30], [-8, 32], [28, 34]];
+  treeCoords.forEach(([tx, tz]) => createTree(tx, tz));
+
+  // Cavalo local estilizado
+  localHorseObj = buildHorseRig(0x8b5a2b);
+  localHorseObj.position.set(localHorsePos.x, 0, localHorsePos.z);
+  localHorseObj.rotation.y = localHorsePos.yaw;
+  scene.add(localHorseObj);
+
+  window.addEventListener("resize", () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+}
+
+function createHouse(x, z, wallColor, roofColor) {
+  const g = new THREE.Group();
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(7, 4.2, 6), new THREE.MeshLambertMaterial({ color: wallColor }));
+  walls.position.y = 2.1;
+  g.add(walls);
+
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.8, 4), new THREE.MeshLambertMaterial({ color: roofColor }));
+  roof.position.y = 5.6;
+  roof.rotation.y = Math.PI / 4;
+  g.add(roof);
+
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 0.2), new THREE.MeshLambertMaterial({ color: 0x4a2f1b }));
+  door.position.set(0, 1.2, 3.05);
+  g.add(door);
+
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+
+function createStable(x, z) {
+  const g = new THREE.Group();
+  // Chão de madeira do estábulo
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 8), new THREE.MeshLambertMaterial({ color: 0x6f4e37 }));
+  floor.position.y = 0.1;
+  g.add(floor);
+
+  // Paredes laterais e fundo
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
+  const back = new THREE.Mesh(new THREE.BoxGeometry(10, 3.6, 0.4), wallMat);
+  back.position.set(0, 1.8, -3.8);
+  g.add(back);
+
+  const left = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.6, 8), wallMat);
+  left.position.set(-4.8, 1.8, 0);
+  g.add(left);
+
+  const right = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.6, 8), wallMat);
+  right.position.set(4.8, 1.8, 0);
+  g.add(right);
+
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(11, 0.5, 9), new THREE.MeshLambertMaterial({ color: 0x4d2f18 }));
+  roof.position.y = 3.8;
+  g.add(roof);
+
+  // Cama dentro do estábulo
+  const bedBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 3.2), new THREE.MeshLambertMaterial({ color: 0x3b2615 }));
+  bedBase.position.set(0, 0.35, -1.6);
+  g.add(bedBase);
+
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.3, 2.2), new THREE.MeshLambertMaterial({ color: 0x2a6f97 }));
+  blanket.position.set(0, 0.7, -1.1);
+  g.add(blanket);
+
+  const pillow = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.25, 0.6), new THREE.MeshLambertMaterial({ color: 0xf4f1de }));
+  pillow.position.set(0, 0.72, -2.7);
+  g.add(pillow);
+
+  // Círculo verde no chão para dormir
+  const ringGeo = new THREE.RingGeometry(sleepCirclePos.radius - 0.35, sleepCirclePos.radius, 32);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x2ecc71, side: THREE.DoubleSide });
+  sleepCircleMesh = new THREE.Mesh(ringGeo, ringMat);
+  sleepCircleMesh.rotation.x = -Math.PI / 2;
+  sleepCircleMesh.position.set(0, 0.24, 0.2);
+  g.add(sleepCircleMesh);
+
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+
+function createObstacle(x, z) {
+  const g = new THREE.Group();
+  const postMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  const barMat = new THREE.MeshLambertMaterial({ color: 0xd62828 });
+
+  const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 0.35), postMat);
+  p1.position.set(-3, 0.75, 0);
+  const p2 = p1.clone();
+  p2.position.x = 3;
+
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.22, 0.22), barMat);
+  bar.position.set(0, 1.05, 0);
+
+  g.add(p1, p2, bar);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  obstacles.push({ x, z, halfW: 3.1, height: 1.1 });
+}
+
+function createTree(x, z) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 3.2, 6), new THREE.MeshLambertMaterial({ color: 0x5c3d2e }));
+  trunk.position.y = 1.6;
+  const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.2, 4.6, 7), new THREE.MeshLambertMaterial({ color: 0x2d6a4f }));
+  leaves.position.y = 4.6;
+  g.add(trunk, leaves);
+  g.position.set(x, 0, z);
+  scene.add(g);
+}
+
+// Rig estilizado de cavalo com patas animáveis
+function buildHorseRig(colorHex) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color: colorHex });
+  const darkMat = new THREE.MeshLambertMaterial({ color: 0x2b1b12 });
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 2.3), mat);
+  body.position.y = 1.45;
+  g.add(body);
+
+  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 0.6), mat);
+  neck.position.set(0, 2.05, 1.05);
+  neck.rotation.x = 0.35;
+  g.add(neck);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.95), mat);
+  head.position.set(0, 2.45, 1.45);
+  g.add(head);
+
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.9, 0.2), darkMat);
+  tail.position.set(0, 1.3, -1.25);
+  tail.rotation.x = -0.3;
+  g.add(tail);
+
+  const legCoords = [[-0.36, 0.85], [0.36, 0.85], [-0.36, -0.85], [0.36, -0.85]];
+  const legs = legCoords.map(([lx, lz]) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(lx, 1.1, lz);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.1, 0.24), mat);
+    leg.position.y = -0.55;
+    pivot.add(leg);
+    g.add(pivot);
+    return pivot;
+  });
+
+  g.userData = { legs };
+  return g;
+}
+
+// Rig estilizado de jogador remoto
+function buildPlayerRig() {
+  const root = new THREE.Group();
+  const bodyGroup = new THREE.Group();
+  const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.4), new THREE.MeshLambertMaterial({ color: 0x3a86ff }));
+  shirt.position.y = 1.25;
+  bodyGroup.add(shirt);
+
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshLambertMaterial({ color: 0xf1c27d }));
+  head.position.y = 2.0;
+  bodyGroup.add(head);
+
+  const legMat = new THREE.MeshLambertMaterial({ color: 0x2b2d42 });
+  const lLeg = new THREE.Group(); lLeg.position.set(-0.18, 0.8, 0);
+  const lMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.8, 0.26), legMat); lMesh.position.y = -0.4; lLeg.add(lMesh);
+  const rLeg = new THREE.Group(); rLeg.position.set(0.18, 0.8, 0);
+  const rMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.8, 0.26), legMat); rMesh.position.y = -0.4; rLeg.add(rMesh);
+
+  bodyGroup.add(lLeg, rLeg);
+  root.add(bodyGroup);
+
+  const horse = buildHorseRig(0x9c6644);
+  horse.visible = false;
+  root.add(horse);
+
+  root.userData = { bodyGroup, horse, pLegs: [lLeg, rLeg] };
+  return root;
+}
+
+function updateRemotePlayer(id, data) {
+  if (!remotePlayers[id]) {
+    const mesh = buildPlayerRig();
+    scene.add(mesh);
+    remotePlayers[id] = { mesh, sleeping: false, phase: 0 };
+  }
+  const rp = remotePlayers[id];
+  rp.mesh.position.set(data.x, data.y, data.z);
+  rp.mesh.rotation.y = data.yaw;
+  rp.sleeping = !!data.sleeping;
+
+  const { bodyGroup, horse, pLegs } = rp.mesh.userData;
+  horse.visible = !!data.mounted;
+  bodyGroup.position.y = data.mounted ? 1.05 : 0;
+
+  if (data.moving) {
+    rp.phase += 0.25;
+    const s = Math.sin(rp.phase) * 0.55;
+    if (data.mounted) {
+      horse.userData.legs[0].rotation.x = s;
+      horse.userData.legs[3].rotation.x = s;
+      horse.userData.legs[1].rotation.x = -s;
+      horse.userData.legs[2].rotation.x = -s;
+    } else {
+      pLegs[0].rotation.x = s;
+      pLegs[1].rotation.x = -s;
+    }
+  } else {
+    pLegs[0].rotation.x = 0; pLegs[1].rotation.x = 0;
+    horse.userData.legs.forEach(l => l.rotation.x = 0);
+  }
+}
+
+function removeRemotePlayer(id) {
+  if (remotePlayers[id]) {
+    scene.remove(remotePlayers[id].mesh);
+    delete remotePlayers[id];
+  }
+}
+
+// === CONTROLES (PC & CELULAR) ===
+const keys = {};
+let joyVec = { x: 0, y: 0 };
+let lookTouchId = null;
+let lastTouchX = 0, lastTouchY = 0;
+
+function setupControls() {
+  window.addEventListener("keydown", (e) => {
+    const k = e.key.toLowerCase();
+    keys[k] = true;
+    if (k === "e") handleHorseAction();
+    if (k === "r") handleDismount();
+    if (k === " ") handleJump();
+  });
+  window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+
+  if (deviceMode === "pc") {
+    renderer.domElement.addEventListener("click", () => {
+      if (gameStarted && document.pointerLockElement !== renderer.domElement) {
+        renderer.domElement.requestPointerLock();
+      }
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (document.pointerLockElement === renderer.domElement) {
+        player.yaw -= e.movementX * 0.0028;
+        player.pitch = Math.max(-0.9, Math.min(0.9, player.pitch - e.movementY * 0.0025));
+      }
+    });
+  } else {
+    // Joystick virtual
+    const zone = document.getElementById("joystick-zone");
+    const knob = document.getElementById("joystick-knob");
+    zone.addEventListener("touchstart", (e) => { e.preventDefault(); moveJoy(e.touches[0]); }, { passive: false });
+    zone.addEventListener("touchmove", (e) => { e.preventDefault(); moveJoy(e.touches[0]); }, { passive: false });
+    zone.addEventListener("touchend", () => {
+      joyVec = { x: 0, y: 0 };
+      knob.style.transform = "translate(0px, 0px)";
+    });
+
+    function moveJoy(touch) {
+      const rect = zone.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      let dx = touch.clientX - cx;
+      let dy = touch.clientY - cy;
+      const maxR = 44;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      joyVec.x = dx / maxR;
+      joyVec.y = dy / maxR;
+    }
+
+    // Arrastar lado direito para olhar
+    const lookZone = document.getElementById("look-zone");
+    lookZone.addEventListener("touchstart", (e) => {
+      const t = e.changedTouches[0];
+      lookTouchId = t.identifier;
+      lastTouchX = t.clientX;
+      lastTouchY = t.clientY;
+    }, { passive: true });
+    lookZone.addEventListener("touchmove", (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === lookTouchId) {
+          player.yaw -= (t.clientX - lastTouchX) * 0.006;
+          player.pitch = Math.max(-0.9, Math.min(0.9, player.pitch - (t.clientY - lastTouchY) * 0.005));
+          lastTouchX = t.clientX;
+          lastTouchY = t.clientY;
+        }
+      }
+    }, { passive: true });
+    lookZone.addEventListener("touchend", () => { lookTouchId = null; });
+
+    // Botões Mobile
+    document.getElementById("btn-horse").addEventListener("touchstart", (e) => { e.preventDefault(); handleHorseAction(); });
+    document.getElementById("btn-dismount").addEventListener("touchstart", (e) => { e.preventDefault(); handleDismount(); });
+    document.getElementById("btn-jump").addEventListener("touchstart", (e) => { e.preventDefault(); handleJump(); });
+  }
+}
+
+function handleHorseAction() {
+  if (!player.mounted) {
+    // Subir no cavalo se estiver perto
+    const dist = Math.hypot(player.x - localHorsePos.x, player.z - localHorsePos.z);
+    if (dist < 4.5) {
+      player.mounted = true;
+      player.galloping = false;
+      localHorseObj.visible = false;
+      showToast("Você subiu no cavalo!");
+    } else {
+      showToast("Chegue perto do cavalo para subir");
+    }
+  } else {
+    // Correr/alternar galope com o cavalo
+    player.galloping = !player.galloping;
+    document.getElementById("btn-horse").classList.toggle("active", player.galloping);
+  }
+}
+
+function handleDismount() {
+  if (player.mounted) {
+    player.mounted = false;
+    player.galloping = false;
+    document.getElementById("btn-horse").classList.remove("active");
+    localHorsePos.x = player.x + Math.sin(player.yaw) * 1.8;
+    localHorsePos.z = player.z + Math.cos(player.yaw) * 1.8;
+    localHorsePos.yaw = player.yaw;
+    localHorseObj.position.set(localHorsePos.x, 0, localHorsePos.z);
+    localHorseObj.rotation.y = localHorsePos.yaw;
+    localHorseObj.visible = true;
+  }
+}
+
+function handleJump() {
+  if (player.onGround) {
+    player.vy = player.mounted ? 11.5 : 8.2;
+    player.onGround = false;
+  }
+}
+
+// === DIA / NOITE & DORMIR ===
+function triggerDayNightTransition(newIsDay) {
+  transitioning = true;
+  transProgress = 0;
+  targetIsDay = newIsDay;
+  player.sleeping = false;
+}
+
+function updateCycle(dt) {
+  if (transitioning) {
+    transProgress += dt * 0.9;
+    const t = Math.min(transProgress, 1);
+    const sky = new THREE.Color(targetIsDay ? 0x0b132b : 0x87ceeb).lerp(new THREE.Color(targetIsDay ? 0x87ceeb : 0x0b132b), t);
+    scene.background = sky;
+    scene.fog.color.copy(sky);
+    sunLight.intensity = targetIsDay ? (0.15 + 0.85 * t) : (1.0 - 0.85 * t);
+    hemiLight.intensity = targetIsDay ? (0.25 + 0.6 * t) : (0.85 - 0.6 * t);
+    if (t >= 1) {
+      transitioning = false;
+      isDay = targetIsDay;
+      cycleTimer = 0;
+      showToast(isDay ? "☀️ Amanheceu!" : "🌙 Anoiteceu!");
+    }
+    return;
+  }
+
+  cycleTimer += dt;
+  if (cycleTimer >= CYCLE_DURATION) {
+    triggerDayNightTransition(!isDay);
+  }
+
+  const remaining = Math.max(0, Math.ceil(CYCLE_DURATION - cycleTimer));
+  const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
+  const ss = String(remaining % 60).padStart(2, "0");
+  document.getElementById("time-badge").textContent = (isDay ? "☀️ Dia " : "🌙 Noite ") + mm + ":" + ss;
+
+  // Verifica se está no círculo verde do estábulo para dormir
+  const dBed = Math.hypot(player.x - sleepCirclePos.x, player.z - sleepCirclePos.z);
+  player.sleeping = dBed < sleepCirclePos.radius;
+  const msgEl = document.getElementById("sleep-msg");
+
+  if (player.sleeping) {
+    if (!isMultiplayer) {
+      msgEl.style.display = "none";
+      triggerDayNightTransition(!isDay);
+    } else {
+      const remotes = Object.values(remotePlayers);
+      const allSleeping = remotes.every(r => r.sleeping);
+      if (allSleeping && remotes.length >= 0) {
+        msgEl.style.display = "none";
+        if (isHost) {
+          broadcast({ type: 'sleep_advance', isDay: !isDay });
+          triggerDayNightTransition(!isDay);
+        } else {
+          broadcast({ type: 'sleep_advance', isDay: !isDay });
+          triggerDayNightTransition(!isDay);
+        }
+      } else {
+        msgEl.style.display = "block";
+        msgEl.textContent = "Aguardando todos os jogadores dormir";
+      }
+    }
+  } else {
+    msgEl.style.display = "none";
+  }
+}
+
+// === LOOP PRINCIPAL ===
+let lastTime = performance.now();
+let netTick = 0;
+
+function enterGame() {
+  document.getElementById("menu-screen").classList.add("hidden");
+  document.getElementById("mp-screen").classList.add("hidden");
+  document.getElementById("hud").classList.remove("hidden");
+  if (deviceMode === "pc") {
+    document.getElementById("pc-tutorial").classList.remove("hidden");
+  } else {
+    document.getElementById("mobile-controls").classList.remove("hidden");
+  }
+  if (!scene) initThree();
+  setupControls();
+  gameStarted = true;
+  lastTime = performance.now();
+  requestAnimationFrame(animate);
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min((now - lastTime) / 1000, 0.05);
+  lastTime = now;
+
+  // Movimento
+  let forward = 0, strafe = 0;
+  if (keys["w"] || keys["arrowup"]) forward += 1;
+  if (keys["s"] || keys["arrowdown"]) forward -= 1;
+  if (keys["a"] || keys["arrowleft"]) strafe -= 1;
+  if (keys["d"] || keys["arrowright"]) strafe += 1;
+  if (Math.abs(joyVec.y) > 0.08 || Math.abs(joyVec.x) > 0.08) {
+    forward -= joyVec.y;
+    strafe += joyVec.x;
+  }
+
+  const moving = Math.hypot(forward, strafe) > 0.05;
+  const speed = player.mounted ? (player.galloping ? 16.5 : 10.5) : 6.0;
+
+  if (moving) {
+    const len = Math.hypot(forward, strafe);
+    forward /= len; strafe /= len;
+    const sinY = Math.sin(player.yaw);
+    const cosY = Math.cos(player.yaw);
+    player.x += (-sinY * forward + cosY * strafe) * speed * dt;
+    player.z += (-cosY * forward - sinY * strafe) * speed * dt;
+    player.animPhase += dt * (player.mounted ? (player.galloping ? 14 : 9) : 8);
+  }
+
+  // Gravidade e pulo
+  player.vy -= 24 * dt;
+  player.y += player.vy * dt;
+  if (player.y <= 0) {
+    player.y = 0;
+    player.vy = 0;
+    player.onGround = true;
+  }
+
+  // Limite do campo aberto
+  player.x = Math.max(-110, Math.min(110, player.x));
+  player.z = Math.max(-110, Math.min(110, player.z));
+
+  // Câmera em primeira pessoa com leve balanço realista ao andar/cavalgar
+  const eyeHeight = player.mounted ? 2.85 : 1.75;
+  const bob = moving && player.onGround ? Math.sin(player.animPhase) * (player.mounted ? 0.14 : 0.06) : 0;
+  camera.position.set(player.x, player.y + eyeHeight + bob, player.z);
+  camera.rotation.order = "YXZ";
+  camera.rotation.y = player.yaw;
+  camera.rotation.x = player.pitch;
+
+  // Ciclo Dia / Noite
+  updateCycle(dt);
+
+  // Enviar posição no multiplayer
+  netTick += dt;
+  if (isMultiplayer && netTick > 0.08) {
+    netTick = 0;
+    broadcast({
+      type: 'state',
+      x: player.x,
+      y: player.y,
+      z: player.z,
+      yaw: player.yaw,
+      mounted: player.mounted,
+      moving,
+      sleeping: player.sleeping
+    });
+  }
+
+  renderer.render(scene, camera);
+}
+</script>
+</body>
+</html>
