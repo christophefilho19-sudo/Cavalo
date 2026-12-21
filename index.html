@@ -37,7 +37,6 @@
     color: #fff; font-size: 0.9rem; max-width: 340px; word-break: break-word; display: none;
   }
 
-  /* HUD */
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
   #left-hud { position: fixed; top: 10px; left: 12px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; pointer-events: auto; }
   #time-badge {
@@ -76,6 +75,18 @@
     font-size: 0.8rem; max-width: 90%; display: none; text-align: center;
   }
 
+  /* Barra de Equipado (Prévia Verde) */
+  #equip-bar {
+    position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; z-index: 45; pointer-events: auto;
+  }
+  #equip-bar button {
+    padding: 10px 16px; border-radius: 12px; border: 2px solid #7ae582;
+    background: rgba(20, 80, 35, 0.92); color: #fff; font-weight: 700; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+  }
+  #equip-bar button.cancel { border-color: #ff6b6b; background: rgba(120, 25, 25, 0.92); }
+
   /* Painel de Inventário */
   #inv-panel {
     position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
@@ -89,12 +100,11 @@
     background: rgba(255,255,255,0.08); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;
   }
   .inv-item button {
-    background: #d9822b; color: #1b120b; border: none; border-radius: 8px;
-    padding: 7px 12px; font-weight: 700; cursor: pointer;
+    background: #2ecc71; color: #111; border: none; border-radius: 8px;
+    padding: 7px 14px; font-weight: 800; cursor: pointer;
   }
   .inv-close { background: #555 !important; color: #fff !important; width: 100%; margin-top: 6px; padding: 9px; border: none; border-radius: 8px; font-weight: 700; cursor: pointer; }
 
-  /* Controles Mobile */
   #mobile-controls { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
   #joystick-zone {
     position: fixed; bottom: 22px; left: 22px; width: 126px; height: 126px;
@@ -163,22 +173,26 @@
   </div>
   <div id="room-badge" class="hidden">Sala: ------</div>
   <div id="pc-tutorial" class="hidden">
-    <b>WASD</b> Mover | <b>E</b> Subir/Correr | <b>R</b> Sair | <b>Espaço</b> Pular | <b>G</b> Inventário | <b>Clique</b> Laçar animal | <b>Botão Direito</b> Porteira
+    <b>WASD</b> Mover | <b>E</b> Subir/Correr | <b>R</b> Sair | <b>Espaço</b> Pular | <b>G</b> Inventário | <b>Clique</b> Laçar/Colocar | <b>Botão Direito</b> Porteira
   </div>
   <div id="toast"></div>
   <div id="sleep-msg"></div>
   <div id="hud-error"></div>
+  <div id="equip-bar" class="hidden">
+    <button onclick="confirmPlaceStructure()">✅ Colocar aqui</button>
+    <button class="cancel" onclick="cancelEquip()">✖ Cancelar</button>
+  </div>
 </div>
 
 <div id="inv-panel" class="hidden">
   <h2>🎒 Inventário</h2>
   <div class="inv-item">
     <span>🪵 Cercado de Madeira</span>
-    <button onclick="placeStructure('fence')">Colocar</button>
+    <button onclick="equipStructure('fence')">Equipar</button>
   </div>
   <div class="inv-item">
     <span>🚪 Porteira de Madeira</span>
-    <button onclick="placeStructure('gate')">Colocar</button>
+    <button onclick="equipStructure('gate')">Equipar</button>
   </div>
   <button class="inv-close" onclick="toggleInventory()">Fechar</button>
 </div>
@@ -191,19 +205,15 @@
     <button class="circle-btn" id="btn-horse" title="Subir / Correr com cavalo">🏇</button>
     <button class="circle-btn" id="btn-dismount" title="Sair do cavalo">🚶‍♂️</button>
   </div>
- <script>
-// === CONFIGURAÇÃO GERAL ===
+</div>
+<script>
 const ROOM_PREFIX = "CVLMT2026_";
 const CYCLE_DURATION = 420;
-let deviceMode = "pc";
-let isMultiplayer = false, isHost = false, roomCode = "";
-
-// === REDE (PEERJS) ===
+let deviceMode = "pc", isMultiplayer = false, isHost = false, roomCode = "";
 let peer = null, connections = {}, remotePlayers = {};
 
 function showNetError(msg) {
-  const e1 = document.getElementById("net-error");
-  const e2 = document.getElementById("hud-error");
+  const e1 = document.getElementById("net-error"), e2 = document.getElementById("hud-error");
   e1.textContent = "Erro de rede: " + msg; e1.style.display = "block";
   e2.textContent = "Erro de rede: " + msg; e2.style.display = "block";
   setTimeout(() => { e2.style.display = "none"; }, 8000);
@@ -211,7 +221,7 @@ function showNetError(msg) {
 function showToast(msg) {
   const t = document.getElementById("toast");
   t.textContent = msg; t.style.opacity = "1";
-  setTimeout(() => { t.style.opacity = "0"; }, 3000);
+  setTimeout(() => { t.style.opacity = "0"; }, 2800);
 }
 function randomCode(len = 6) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -280,7 +290,6 @@ function setupConnection(conn) {
 function broadcast(msg) { Object.values(connections).forEach(c => { if (c.open) c.send(msg); }); }
 function broadcastExcept(skipId, msg) { Object.keys(connections).forEach(id => { if (id !== skipId && connections[id].open) connections[id].send(msg); }); }
 
-// === MENUS ===
 function chooseDevice(mode) {
   deviceMode = mode;
   document.getElementById("device-screen").classList.add("hidden");
@@ -328,30 +337,24 @@ let scene, camera, renderer, sunLight, hemiLight;
 let isDay = true, cycleTimer = 0, transitioning = false, transProgress = 0, targetIsDay = true;
 const raycaster = new THREE.Raycaster();
 
-const player = {
-  x: 0, y: 0, z: 14, vy: 0, yaw: 0, pitch: 0,
-  onGround: true, mounted: false, galloping: false, sleeping: false, animPhase: 0
-};
-
-let localHorseObj = null;
+const player = { x: 0, y: 0, z: 14, vy: 0, yaw: 0, pitch: 0, onGround: true, mounted: false, galloping: false, sleeping: false, animPhase: 0 };
+let localHorseObj = null, mountedHorseWorldObj = null, fpHandsObj = null;
 const localHorsePos = { x: 4, z: 9, yaw: Math.PI / 2 };
-let mountedHorseWorldObj = null; // Cavalo preso no mundo (NÃO gira quando você olha pra baixo!)
-let fpHandsObj = null;           // Mãos segurando as rédeas na visão 1ª pessoa
 
-const animals = [];      // { id, kind, mesh, x, z, yaw, phase, isLocalHorse }
-let lassoTarget = null;  // Animal laçado atualmente
-let lassoLine = null;    // Corda visual do laço
-
-const colliders = [];    // { x, z, r, gateRef? }
-const gates = [];        // { id, mesh, doorPivot, x, z, open, colRef }
+const animals = [];
+let lassoTarget = null, lassoLine = null;
+const colliders = [], gates = [];
 const sleepCirclePos = { x: -16, z: -12, radius: 3.2 };
 let gameStarted = false, invOpen = false;
+
+// Prévia verde para Equipar Cercado/Porteira
+let equippedKind = null;
+let previewMesh = null;
 
 function initThree() {
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0xd8c3a5);
   scene.fog = new THREE.FogExp2(0xd8c3a5, 0.0072);
-
   camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 240);
   scene.add(camera);
 
@@ -360,20 +363,14 @@ function initThree() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   document.body.appendChild(renderer.domElement);
 
-  hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x5c6b3f, 0.9);
-  scene.add(hemiLight);
-  sunLight = new THREE.DirectionalLight(0xffdfb0, 1.15);
-  sunLight.position.set(45, 55, 25);
-  scene.add(sunLight);
+  hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x5c6b3f, 0.9); scene.add(hemiLight);
+  sunLight = new THREE.DirectionalLight(0xffdfb0, 1.15); sunLight.position.set(45, 55, 25); scene.add(sunLight);
 
-  // Chão e estrada
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshLambertMaterial({ color: 0x7a8a47 }));
   ground.rotation.x = -Math.PI / 2; scene.add(ground);
-
   const road = new THREE.Mesh(new THREE.PlaneGeometry(6.5, 160), new THREE.MeshLambertMaterial({ color: 0xa67c52 }));
   road.rotation.x = -Math.PI / 2; road.position.set(0, 0.02, -20); scene.add(road);
 
-  // Casas, estábulo, obstáculos, árvores
   createWesternHouse(19, -14, 0xb08456, 0x5e341d);
   createWesternHouse(32, -2, 0xc49a6c, 0x6b3220);
   createWesternHouse(-32, 16, 0xa87e53, 0x4f2c18);
@@ -381,20 +378,16 @@ function initThree() {
   for (let i = 0; i < 4; i++) createObstacle(0, -10 - i * 12);
   [[-22, 18], [26, 20], [-36, -18], [38, -22], [12, 30], [-8, 32], [28, 34], [-20, -28], [14, -36]].forEach(([x, z]) => createOrganicTree(x, z));
 
-  // Cavalo local fora da montaria
   localHorseObj = buildHorseRig(0x6e3f23);
   localHorseObj.position.set(localHorsePos.x, 0, localHorsePos.z);
   localHorseObj.rotation.y = localHorsePos.yaw;
-  localHorseObj.userData.animalKind = "horse";
   scene.add(localHorseObj);
   animals.push({ id: "local_horse", kind: "horse", mesh: localHorseObj, x: localHorsePos.x, z: localHorsePos.z, yaw: localHorsePos.yaw, phase: 0, isLocalHorse: true });
 
-  // Cavalo montado no mundo (quando você olha pra baixo vê o CORPO e a SELA!)
   mountedHorseWorldObj = buildHorseRig(0x6e3f23);
   mountedHorseWorldObj.visible = false;
   scene.add(mountedHorseWorldObj);
 
-  // Mãos realistas na 1ª pessoa
   fpHandsObj = new THREE.Group();
   const skinMat = new THREE.MeshLambertMaterial({ color: 0xe6b89c });
   const reinMat = new THREE.MeshLambertMaterial({ color: 0x2f1c11 });
@@ -406,19 +399,17 @@ function initThree() {
   fpHandsObj.visible = false;
   camera.add(fpHandsObj);
 
-  // Linha visual do laço
-  const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
-  lassoLine = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xd4a373, linewidth: 2 }));
+  lassoLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xd4a373 }));
   lassoLine.visible = false;
   scene.add(lassoLine);
 
-  // Animais fofos e redondos: ovelhas, vacas e bois
-  spawnAnimal("sheep", -6, 6);
-  spawnAnimal("sheep", -9, 3);
-  spawnAnimal("sheep", -4, 10);
-  spawnAnimal("cow", 10, 6);
-  spawnAnimal("cow", 12, 12);
-  spawnAnimal("ox", 16, 4);
+  // Linha verde translúcida para posicionar cercado/porteira
+  previewMesh = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.35, 0.25), new THREE.MeshBasicMaterial({ color: 0x2ecc71, transparent: true, opacity: 0.45, wireframe: false }));
+  previewMesh.visible = false;
+  scene.add(previewMesh);
+
+  spawnAnimal("sheep", -6, 6); spawnAnimal("sheep", -9, 3); spawnAnimal("sheep", -4, 10);
+  spawnAnimal("cow", 10, 6); spawnAnimal("cow", 12, 12); spawnAnimal("ox", 16, 4);
 
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -428,223 +419,116 @@ function initThree() {
 }
 
 function spawnAnimal(kind, x, z) {
-  let mesh;
-  if (kind === "sheep") mesh = buildSheepRig();
-  else if (kind === "cow") mesh = buildCowRig(false);
-  else mesh = buildCowRig(true);
+  let mesh = kind === "sheep" ? buildSheepRig() : buildCowRig(kind === "ox");
   mesh.position.set(x, 0, z);
-  mesh.userData.animalRef = null;
   scene.add(mesh);
   const a = { id: kind + "_" + Math.random().toString(36).slice(2, 7), kind, mesh, x, z, yaw: Math.random() * Math.PI * 2, phase: 0 };
   mesh.userData.animalRef = a;
   animals.push(a);
 }
 
-// === OVELHA FELPUDA REDONDA ===
 function buildSheepRig() {
-  const g = new THREE.Group();
-  const woolMat = new THREE.MeshLambertMaterial({ color: 0xf4f1ea });
-  const faceMat = new THREE.MeshLambertMaterial({ color: 0x3b3532 });
-  const hoofMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
-
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.65, 14, 12), woolMat);
-  body.scale.set(0.95, 0.85, 1.2); body.position.y = 0.88; g.add(body);
-  // Nuvens extras de lã para ficar bem felpuda
+  const g = new THREE.Group(), woolMat = new THREE.MeshLambertMaterial({ color: 0xf4f1ea }), faceMat = new THREE.MeshLambertMaterial({ color: 0x3b3532 }), hoofMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.65, 14, 12), woolMat); body.scale.set(0.95, 0.85, 1.2); body.position.y = 0.88; g.add(body);
   const f1 = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), woolMat); f1.position.set(0.28, 1.12, 0.2);
   const f2 = f1.clone(); f2.position.set(-0.28, 1.12, -0.15);
-  const f3 = f1.clone(); f3.position.set(0, 1.2, -0.25);
-  g.add(f1, f2, f3);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), faceMat);
-  head.position.set(0, 1.05, 0.82); g.add(head);
-  [-0.2, 0.2].forEach(ex => {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), faceMat);
-    ear.scale.set(1.4, 0.6, 0.6); ear.position.set(ex, 1.08, 0.72); g.add(ear);
-  });
-
+  g.add(f1, f2);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), faceMat); head.position.set(0, 1.05, 0.82); g.add(head);
   const legs = [[-0.28, 0.38], [0.28, 0.38], [-0.28, -0.38], [0.28, -0.38]].map(([lx, lz]) => {
     const p = new THREE.Group(); p.position.set(lx, 0.6, lz);
-    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.6, 8), hoofMat); l.position.y = -0.3;
-    p.add(l); g.add(p); return p;
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 0.6, 8), hoofMat); l.position.y = -0.3; p.add(l); g.add(p); return p;
   });
-  g.userData = { legs };
-  return g;
+  g.userData = { legs }; return g;
 }
 
-// === VACA E BOI REDONDOS ===
 function buildCowRig(isOx) {
-  const g = new THREE.Group();
-  const baseMat = new THREE.MeshLambertMaterial({ color: isOx ? 0x6b4226 : 0xf5f5f5 });
-  const spotMat = new THREE.MeshLambertMaterial({ color: 0x221e1d });
-  const snoutMat = new THREE.MeshLambertMaterial({ color: 0xe6b8af });
-  const hornMat = new THREE.MeshLambertMaterial({ color: 0xe9e0c9 });
-
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.7, 1.75, 14), baseMat);
-  body.rotation.x = Math.PI / 2; body.position.y = 1.25; g.add(body);
+  const g = new THREE.Group(), baseMat = new THREE.MeshLambertMaterial({ color: isOx ? 0x6b4226 : 0xf5f5f5 }), spotMat = new THREE.MeshLambertMaterial({ color: 0x221e1d }), snoutMat = new THREE.MeshLambertMaterial({ color: 0xe6b8af }), hornMat = new THREE.MeshLambertMaterial({ color: 0xe9e0c9 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.7, 1.75, 14), baseMat); body.rotation.x = Math.PI / 2; body.position.y = 1.25; g.add(body);
   const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 12), baseMat); s1.position.set(0, 1.25, 0.8);
-  const s2 = s1.clone(); s2.position.z = -0.8;
-  g.add(s1, s2);
-
+  const s2 = s1.clone(); s2.position.z = -0.8; g.add(s1, s2);
   if (!isOx) {
     const sp1 = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 10), spotMat); sp1.position.set(0.32, 1.4, 0.1);
-    const sp2 = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), spotMat); sp2.position.set(-0.32, 1.2, -0.4);
-    g.add(sp1, sp2);
+    g.add(sp1);
   }
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), baseMat);
-  head.position.set(0, 1.55, 1.42); g.add(head);
-  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), snoutMat);
-  snout.scale.set(1.2, 0.8, 0.8); snout.position.set(0, 1.4, 1.76); g.add(snout);
-
-  // Chifres maiores no boi
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 12), baseMat); head.position.set(0, 1.55, 1.42); g.add(head);
+  const snout = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), snoutMat); snout.scale.set(1.2, 0.8, 0.8); snout.position.set(0, 1.4, 1.76); g.add(snout);
   [-0.28, 0.28].forEach(hx => {
     const horn = new THREE.Mesh(new THREE.ConeGeometry(0.06, isOx ? 0.52 : 0.26, 8), hornMat);
-    horn.position.set(hx, 1.88, 1.35);
-    horn.rotation.z = hx > 0 ? -0.6 : 0.6;
-    g.add(horn);
+    horn.position.set(hx, 1.88, 1.35); horn.rotation.z = hx > 0 ? -0.6 : 0.6; g.add(horn);
   });
-
   const legs = [[-0.36, 0.72], [0.36, 0.72], [-0.36, -0.72], [0.36, -0.72]].map(([lx, lz]) => {
     const p = new THREE.Group(); p.position.set(lx, 0.9, lz);
-    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.9, 8), baseMat); l.position.y = -0.45;
-    p.add(l); g.add(p); return p;
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.9, 8), baseMat); l.position.y = -0.45; p.add(l); g.add(p); return p;
   });
-  g.userData = { legs };
-  return g;
+  g.userData = { legs }; return g;
 }
 
-// === CAVALO REDONDO E SELA ===
 function buildHorseRig(colorHex) {
-  const g = new THREE.Group();
-  const coatMat = new THREE.MeshLambertMaterial({ color: colorHex });
-  const maneMat = new THREE.MeshLambertMaterial({ color: 0x1e130c });
-  const hoofMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
-  const leatherMat = new THREE.MeshLambertMaterial({ color: 0x3d2314 });
-  const blanketMat = new THREE.MeshLambertMaterial({ color: 0x9b2226 });
-  const goldMat = new THREE.MeshLambertMaterial({ color: 0xd4a373 });
-
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 1.9, 14), coatMat);
-  torso.rotation.x = Math.PI / 2; torso.position.y = 1.48; g.add(torso);
+  const g = new THREE.Group(), coatMat = new THREE.MeshLambertMaterial({ color: colorHex }), maneMat = new THREE.MeshLambertMaterial({ color: 0x1e130c }), hoofMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a }), leatherMat = new THREE.MeshLambertMaterial({ color: 0x3d2314 }), blanketMat = new THREE.MeshLambertMaterial({ color: 0x9b2226 }), goldMat = new THREE.MeshLambertMaterial({ color: 0xd4a373 });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 1.9, 14), coatMat); torso.rotation.x = Math.PI / 2; torso.position.y = 1.48; g.add(torso);
   const chest = new THREE.Mesh(new THREE.SphereGeometry(0.58, 14, 12), coatMat); chest.position.set(0, 1.5, 0.9);
-  const rump = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 12), coatMat); rump.position.set(0, 1.52, -0.9);
-  g.add(chest, rump);
-
-  const blanket = new THREE.Mesh(new THREE.CylinderGeometry(0.61, 0.61, 0.95, 14, 1, false, -0.9, 1.8), blanketMat);
-  blanket.rotation.z = Math.PI / 2; blanket.position.set(0, 1.53, 0.05); g.add(blanket);
+  const rump = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 12), coatMat); rump.position.set(0, 1.52, -0.9); g.add(chest, rump);
+  const blanket = new THREE.Mesh(new THREE.CylinderGeometry(0.61, 0.61, 0.95, 14, 1, false, -0.9, 1.8), blanketMat); blanket.rotation.z = Math.PI / 2; blanket.position.set(0, 1.53, 0.05); g.add(blanket);
   const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.72), leatherMat); saddle.position.set(0, 2.02, 0.05); g.add(saddle);
   const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.28, 10), goldMat); pommel.position.set(0, 2.18, 0.34); g.add(pommel);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.4, 1.25, 12), coatMat);
-  neck.position.set(0, 2.18, 1.12); neck.rotation.x = 0.52; g.add(neck);
-  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 0.22), maneMat);
-  mane.position.set(0, 2.32, 0.92); mane.rotation.x = 0.52; g.add(mane);
-  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.85, 12), coatMat);
-  head.position.set(0, 2.66, 1.62); head.rotation.x = Math.PI / 2 + 0.28; g.add(head);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.4, 1.25, 12), coatMat); neck.position.set(0, 2.18, 1.12); neck.rotation.x = 0.52; g.add(neck);
+  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 0.22), maneMat); mane.position.set(0, 2.32, 0.92); mane.rotation.x = 0.52; g.add(mane);
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.85, 12), coatMat); head.position.set(0, 2.66, 1.62); head.rotation.x = Math.PI / 2 + 0.28; g.add(head);
   const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), maneMat); muzzle.position.set(0, 2.52, 2.02); g.add(muzzle);
-
-  [-0.14, 0.14].forEach(ex => {
-    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 8), coatMat);
-    ear.position.set(ex, 2.95, 1.38); g.add(ear);
-  });
-  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.15, 10), maneMat);
-  tail.position.set(0, 1.15, -1.52); tail.rotation.x = 0.25; g.add(tail);
-
+  [-0.14, 0.14].forEach(ex => { const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 8), coatMat); ear.position.set(ex, 2.95, 1.38); g.add(ear); });
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.15, 10), maneMat); tail.position.set(0, 1.15, -1.52); tail.rotation.x = 0.25; g.add(tail);
   const legs = [[-0.32, 0.82], [0.32, 0.82], [-0.32, -0.82], [0.32, -0.82]].map(([lx, lz]) => {
     const p = new THREE.Group(); p.position.set(lx, 1.18, lz);
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 1.05, 10), coatMat); leg.position.y = -0.52;
     const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.16, 10), hoofMat); hoof.position.y = -1.08;
     p.add(leg, hoof); g.add(p); return p;
   });
-  g.userData = { legs };
-  return g;
+  g.userData = { legs }; return g;
 }
 
-// === PERSONAGEM REALISTA COM OLHOS, BOCA, CABELO, BRAÇOS, MÃOS E SAPATOS ===
 function buildPlayerRig() {
-  const root = new THREE.Group();
-  const bodyGroup = new THREE.Group();
-  const shirtMat = new THREE.MeshLambertMaterial({ color: 0x355c7d });
-  const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
-  const hairMat = new THREE.MeshLambertMaterial({ color: 0x2c1b12 });
-  const hatMat = new THREE.MeshLambertMaterial({ color: 0x3d2314 });
-  const pantMat = new THREE.MeshLambertMaterial({ color: 0x2a2420 });
-  const shoeMat = new THREE.MeshLambertMaterial({ color: 0x1e130c });
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 });
-  const mouthMat = new THREE.MeshBasicMaterial({ color: 0x8d3b32 });
-
-  // Tronco
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.23, 0.82, 12), shirtMat);
-  torso.position.y = 1.28; bodyGroup.add(torso);
-
-  // Braços e mãos
+  const root = new THREE.Group(), bodyGroup = new THREE.Group();
+  const shirtMat = new THREE.MeshLambertMaterial({ color: 0x355c7d }), skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d }), hairMat = new THREE.MeshLambertMaterial({ color: 0x2c1b12 }), hatMat = new THREE.MeshLambertMaterial({ color: 0x3d2314 }), pantMat = new THREE.MeshLambertMaterial({ color: 0x2a2420 }), shoeMat = new THREE.MeshLambertMaterial({ color: 0x1e130c }), eyeMat = new THREE.MeshBasicMaterial({ color: 0x111111 }), mouthMat = new THREE.MeshBasicMaterial({ color: 0x8d3b32 });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.23, 0.82, 12), shirtMat); torso.position.y = 1.28; bodyGroup.add(torso);
   [-0.34, 0.34].forEach(ax => {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.72, 8), shirtMat);
-    arm.position.set(ax, 1.32, 0.06); arm.rotation.x = 0.25; bodyGroup.add(arm);
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), skinMat);
-    hand.position.set(ax, 0.96, 0.16); bodyGroup.add(hand);
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.72, 8), shirtMat); arm.position.set(ax, 1.32, 0.06); arm.rotation.x = 0.25; bodyGroup.add(arm);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 8), skinMat); hand.position.set(ax, 0.96, 0.16); bodyGroup.add(hand);
   });
-
-  // Cabeça, cabelo, olhos, boca e chapéu
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 14), skinMat);
-  head.position.y = 1.98; bodyGroup.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat);
-  hair.position.set(0, 2.02, -0.04); bodyGroup.add(hair);
-
-  // Rosto voltado para +Z (combinando com o cavalo!)
-  [-0.08, 0.08].forEach(ex => {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), eyeMat);
-    eye.position.set(ex, 2.02, 0.22); bodyGroup.add(eye);
-  });
-  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.02), mouthMat);
-  mouth.position.set(0, 1.9, 0.235); bodyGroup.add(mouth);
-
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 14, 14), skinMat); head.position.y = 1.98; bodyGroup.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10, 0, Math.PI * 2, 0, Math.PI * 0.6), hairMat); hair.position.set(0, 2.02, -0.04); bodyGroup.add(hair);
+  [-0.08, 0.08].forEach(ex => { const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), eyeMat); eye.position.set(ex, 2.02, 0.22); bodyGroup.add(eye); });
+  const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.02), mouthMat); mouth.position.set(0, 1.9, 0.235); bodyGroup.add(mouth);
   const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 14), hatMat); hatBrim.position.y = 2.18;
-  const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.22, 12), hatMat); hatTop.position.y = 2.3;
-  bodyGroup.add(hatBrim, hatTop);
-
-  // Pernas e sapatos/botas
+  const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.22, 12), hatMat); hatTop.position.y = 2.3; bodyGroup.add(hatBrim, hatTop);
   const lLeg = new THREE.Group(); lLeg.position.set(-0.14, 0.85, 0);
   const lMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.72, 8), pantMat); lMesh.position.y = -0.36;
-  const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.28), shoeMat); lShoe.position.set(0, -0.78, 0.06);
-  lLeg.add(lMesh, lShoe);
-
+  const lShoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.28), shoeMat); lShoe.position.set(0, -0.78, 0.06); lLeg.add(lMesh, lShoe);
   const rLeg = new THREE.Group(); rLeg.position.set(0.14, 0.85, 0);
   const rMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.085, 0.72, 8), pantMat); rMesh.position.y = -0.36;
-  const rShoe = lShoe.clone();
-  rLeg.add(rMesh, rShoe);
-
-  bodyGroup.add(lLeg, rLeg);
-  root.add(bodyGroup);
-
-  const horse = buildHorseRig(0x8d5b36);
-  horse.visible = false;
-  root.add(horse);
-
-  root.userData = { bodyGroup, horse, pLegs: [lLeg, rLeg] };
-  return root;
+  rLeg.add(rMesh, lShoe.clone());
+  bodyGroup.add(lLeg, rLeg); root.add(bodyGroup);
+  const horse = buildHorseRig(0x8d5b36); horse.visible = false; root.add(horse);
+  root.userData = { bodyGroup, horse, pLegs: [lLeg, rLeg] }; return root;
 }
 
-// === CASAS, ESTÁBULO, ÁRVORES E OBSTÁCULOS ===
+// === CASA COM TETO DO TERRAÇO DE VOLTA ===
 function createWesternHouse(x, z, wallColor, roofColor) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.2, 6.2), new THREE.MeshLambertMaterial({ color: wallColor }));
-  body.position.y = 2.1; g.add(body);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.2, 6.2), new THREE.MeshLambertMaterial({ color: wallColor })); body.position.y = 2.1; g.add(body);
   const trimMat = new THREE.MeshLambertMaterial({ color: 0x4a2e19 });
   const porch = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.35, 2.2), trimMat); porch.position.set(0, 0.18, 4.1); g.add(porch);
-  [-3.2, 3.2].forEach(px => {
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 8), trimMat);
-    post.position.set(px, 1.75, 4.9); g.add(post);
-  });
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.6, 4), new THREE.MeshLambertMaterial({ color: roofColor }));
-  roof.position.y = 5.45; roof.rotation.y = Math.PI / 4; g.add(roof);
+  [-3.2, 3.2].forEach(px => { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 8), trimMat); post.position.set(px, 1.75, 4.9); g.add(post); });
+  const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.26, 2.7), new THREE.MeshLambertMaterial({ color: roofColor }));
+  porchRoof.position.set(0, 3.3, 4.15); porchRoof.rotation.x = 0.18; g.add(porchRoof);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.6, 4), new THREE.MeshLambertMaterial({ color: roofColor })); roof.position.y = 5.45; roof.rotation.y = Math.PI / 4; g.add(roof);
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.3, 0.18), trimMat); door.position.set(0, 1.3, 3.12); g.add(door);
   g.position.set(x, 0, z); scene.add(g);
-  colliders.push({ x, z, r: 4.5 });
+  colliders.push({ x, z, r: 4.5, active: true });
 }
+
 function createStable(x, z) {
   const g = new THREE.Group();
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.2, 8.5), new THREE.MeshLambertMaterial({ color: 0x6f4e37 }));
-  floor.position.y = 0.1; g.add(floor);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.2, 8.5), new THREE.MeshLambertMaterial({ color: 0x6f4e37 })); floor.position.y = 0.1; g.add(floor);
   const wallMat = new THREE.MeshLambertMaterial({ color: 0x7d4e2a });
   const back = new THREE.Mesh(new THREE.BoxGeometry(10.5, 3.8, 0.4), wallMat); back.position.set(0, 1.9, -4.0); g.add(back);
   const left = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.8, 8.5), wallMat); left.position.set(-5.0, 1.9, 0); g.add(left);
@@ -655,41 +539,49 @@ function createStable(x, z) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(sleepCirclePos.radius - 0.35, sleepCirclePos.radius, 36), new THREE.MeshBasicMaterial({ color: 0x2ecc71, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.24, 0.2); g.add(ring);
   g.position.set(x, 0, z); scene.add(g);
-  colliders.push({ x: x - 5, z, r: 1.4 }, { x: x + 5, z, r: 1.4 }, { x, z: z - 4, r: 2.1 });
+  colliders.push({ x: x - 5, z, r: 1.4, active: true }, { x: x + 5, z, r: 1.4, active: true }, { x, z: z - 4, r: 2.1, active: true });
 }
 function createObstacle(x, z) {
-  const g = new THREE.Group();
-  const postMat = new THREE.MeshLambertMaterial({ color: 0xf1faee });
+  const g = new THREE.Group(), postMat = new THREE.MeshLambertMaterial({ color: 0xf1faee });
   const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.5, 8), postMat); p1.position.set(-3, 0.75, 0);
   const p2 = p1.clone(); p2.position.x = 3;
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 6.2, 8), new THREE.MeshLambertMaterial({ color: 0xb5651d }));
-  bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.05, 0);
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 6.2, 8), new THREE.MeshLambertMaterial({ color: 0xb5651d })); bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.05, 0);
   g.add(p1, p2, bar); g.position.set(x, 0, z); scene.add(g);
 }
 function createOrganicTree(x, z) {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 3.6, 10), new THREE.MeshLambertMaterial({ color: 0x543825 }));
-  trunk.position.y = 1.8; g.add(trunk);
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 3.6, 10), new THREE.MeshLambertMaterial({ color: 0x543825 })); trunk.position.y = 1.8; g.add(trunk);
   const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 1), new THREE.MeshLambertMaterial({ color: 0x2d5a3b })); c1.position.set(0, 4.3, 0);
   const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 1), new THREE.MeshLambertMaterial({ color: 0x3b7349 })); c2.position.set(0.9, 5.1, 0.5);
   g.add(c1, c2); g.position.set(x, 0, z); scene.add(g);
-  colliders.push({ x, z, r: 0.9 });
+  colliders.push({ x, z, r: 0.9, active: true });
 }
 
-// === INVENTÁRIO: CERCADO E PORTEIRA ===
+// === INVENTÁRIO: EQUIPAR COM LINHA VERDE ===
 function toggleInventory() {
   invOpen = !invOpen;
   document.getElementById("inv-panel").classList.toggle("hidden", !invOpen);
 }
-function placeStructure(kind) {
-  const dist = 4.2;
-  const x = player.x - Math.sin(player.yaw) * dist;
-  const z = player.z - Math.cos(player.yaw) * dist;
-  const id = kind + "_" + Math.random().toString(36).slice(2, 7);
-  spawnStructure(kind, x, z, player.yaw, id);
-  if (isMultiplayer) broadcast({ type: 'place_struct', kind, x, z, yaw: player.yaw, id });
-  toggleInventory();
-  showToast(kind === "fence" ? "Cercado colocado!" : "Porteira colocada!");
+function equipStructure(kind) {
+  equippedKind = kind;
+  invOpen = false;
+  document.getElementById("inv-panel").classList.add("hidden");
+  document.getElementById("equip-bar").classList.remove("hidden");
+  previewMesh.visible = true;
+}
+function cancelEquip() {
+  equippedKind = null;
+  previewMesh.visible = false;
+  document.getElementById("equip-bar").classList.add("hidden");
+}
+function confirmPlaceStructure() {
+  if (!equippedKind) return;
+  const x = previewMesh.position.x, z = previewMesh.position.z, yaw = previewMesh.rotation.y;
+  const id = equippedKind + "_" + Math.random().toString(36).slice(2, 7);
+  spawnStructure(equippedKind, x, z, yaw, id);
+  if (isMultiplayer) broadcast({ type: 'place_struct', kind: equippedKind, x, z, yaw, id });
+  showToast(equippedKind === "fence" ? "Cercado colocado!" : "Porteira colocada!");
+  cancelEquip();
 }
 function spawnStructure(kind, x, z, yaw, id) {
   const woodMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
@@ -701,7 +593,7 @@ function spawnStructure(kind, x, z, yaw, id) {
     const b2 = b1.clone(); b2.position.y = 0.55;
     g.add(p1, p2, b1, b2);
     g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
-    colliders.push({ x, z, r: 1.8 });
+    colliders.push({ x, z, r: 1.75, active: true });
   } else {
     const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 1.6, 8), woodMat); p1.position.set(-1.7, 0.8, 0);
     const p2 = p1.clone(); p2.position.x = 1.7;
@@ -712,7 +604,7 @@ function spawnStructure(kind, x, z, yaw, id) {
     doorPivot.add(d1, d2);
     g.add(p1, p2, doorPivot);
     g.position.set(x, 0, z); g.rotation.y = yaw; scene.add(g);
-    const colRef = { x, z, r: 1.75, active: true };
+    const colRef = { x, z, r: 1.45, active: true }; // Só bloqueia quando FECHADA!
     colliders.push(colRef);
     const gateObj = { id, mesh: g, doorPivot, x, z, open: false, colRef };
     doorPivot.userData.gateObj = gateObj;
@@ -721,55 +613,74 @@ function spawnStructure(kind, x, z, yaw, id) {
 }
 function setGateOpen(gateObj, open) {
   gateObj.open = open;
-  gateObj.colRef.active = !open;
+  gateObj.colRef.active = !open; // Quando aberta, SEM parede invisível!
   gateObj.doorPivot.rotation.y = open ? Math.PI / 2 : 0;
-  showToast(open ? "Porteira aberta" : "Porteira fechada");
+  showToast(open ? "Porteira aberta!" : "Porteira fechada!");
 }
 
-// === MULTIPLAYER: DIREÇÃO CORRIGIDA (yaw + Math.PI!) ===
+// === MULTIPLAYER: SINCRONIZA CAVALO + ANIMAL LAÇADO ===
 function updateRemotePlayer(id, data) {
   if (!remotePlayers[id]) {
-    const mesh = buildPlayerRig();
-    scene.add(mesh);
-    remotePlayers[id] = { mesh, sleeping: false, phase: 0, lastSeen: performance.now() };
+    const mesh = buildPlayerRig(); scene.add(mesh);
+    const extHorse = buildHorseRig(0x8d5b36); scene.add(extHorse);
+    const extLasso = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xd4a373 }));
+    extLasso.visible = false; scene.add(extLasso);
+    const extPet = buildSheepRig(); extPet.visible = false; scene.add(extPet);
+    remotePlayers[id] = { mesh, extHorse, extLasso, extPet, sleeping: false, phase: 0, lastSeen: performance.now() };
   }
   const rp = remotePlayers[id];
   rp.lastSeen = performance.now();
   rp.mesh.position.set(data.x, data.y, data.z);
-  rp.mesh.rotation.y = data.yaw + Math.PI; // Corrige o sentido invertido!
+  rp.mesh.rotation.y = data.yaw + Math.PI;
   rp.sleeping = !!data.sleeping;
 
   const { bodyGroup, horse, pLegs } = rp.mesh.userData;
   horse.visible = !!data.mounted;
   bodyGroup.position.y = data.mounted ? 1.15 : 0;
 
-  if (data.moving) {
-    rp.phase += 0.25;
-    const s = Math.sin(rp.phase) * 0.55;
-    if (data.mounted) {
-      horse.userData.legs[0].rotation.x = s; horse.userData.legs[3].rotation.x = s;
-      horse.userData.legs[1].rotation.x = -s; horse.userData.legs[2].rotation.x = -s;
-    } else {
-      pLegs[0].rotation.x = s; pLegs[1].rotation.x = -s;
-    }
+  // Mostra o cavalo desmontado do amigo!
+  if (!data.mounted && data.hx !== undefined) {
+    rp.extHorse.visible = true;
+    rp.extHorse.position.set(data.hx, 0, data.hz);
+    rp.extHorse.rotation.y = data.hyaw || 0;
   } else {
-    pLegs[0].rotation.x = 0; pLegs[1].rotation.x = 0;
-    horse.userData.legs.forEach(l => l.rotation.x = 0);
+    rp.extHorse.visible = false;
   }
+
+  // Mostra o animal que o amigo está laçando + corda!
+  if (data.lx !== undefined && data.lx !== null) {
+    rp.extPet.visible = true;
+    rp.extPet.position.set(data.lx, 0, data.lz);
+    rp.extPet.rotation.y = data.lyaw || 0;
+    rp.extLasso.visible = true;
+    const arr = rp.extLasso.geometry.attributes.position.array;
+    arr[0] = data.x; arr[1] = data.y + 1.3; arr[2] = data.z;
+    arr[3] = data.lx; arr[4] = 1.0; arr[5] = data.lz;
+    rp.extLasso.geometry.attributes.position.needsUpdate = true;
+  } else {
+    rp.extPet.visible = false;
+    rp.extLasso.visible = false;
+  }
+
+  if (data.moving) {
+    rp.phase += 0.25; const s = Math.sin(rp.phase) * 0.55;
+    if (data.mounted) { horse.userData.legs[0].rotation.x = s; horse.userData.legs[3].rotation.x = s; horse.userData.legs[1].rotation.x = -s; horse.userData.legs[2].rotation.x = -s; }
+    else { pLegs[0].rotation.x = s; pLegs[1].rotation.x = -s; }
+  } else { pLegs[0].rotation.x = 0; pLegs[1].rotation.x = 0; horse.userData.legs.forEach(l => l.rotation.x = 0); }
 }
 function removeRemotePlayer(id) {
-  if (remotePlayers[id]) { scene.remove(remotePlayers[id].mesh); delete remotePlayers[id]; }
+  const rp = remotePlayers[id];
+  if (rp) { scene.remove(rp.mesh); scene.remove(rp.extHorse); scene.remove(rp.extLasso); scene.remove(rp.extPet); delete remotePlayers[id]; }
 }
 
-// === INTERAÇÃO: LAÇAR ANIMAL & ABRIR PORTEIRA ===
+// === INTERAÇÃO ===
 function tryLassoOrInteract(isRightClick) {
   if (invOpen) return;
-  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+  if (equippedKind && !isRightClick) { confirmPlaceStructure(); return; }
 
-  // Botão direito (PC) ou toque na porteira
+  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
   if (gates.length > 0) {
-    const gateMeshes = gates.map(g => g.doorPivot);
-    const hitsG = raycaster.intersectObjects(gateMeshes, true);
+    const hitsG = raycaster.intersectObjects(gates.map(g => g.doorPivot), true);
     if (hitsG.length > 0 && hitsG[0].distance < 7) {
       let obj = hitsG[0].object;
       while (obj && !obj.userData.gateObj) obj = obj.parent;
@@ -782,45 +693,24 @@ function tryLassoOrInteract(isRightClick) {
     }
   }
   if (isRightClick) return;
-
-  // Se já estiver laçando, deslaça
-  if (lassoTarget) {
-    showToast("Animal deslaçado!");
-    lassoTarget = null;
-    lassoLine.visible = false;
-    return;
-  }
-
-  // Raycast nos animais para laçar
-  const aMeshes = animals.filter(a => a.mesh.visible).map(a => a.mesh);
-  const hitsA = raycaster.intersectObjects(aMeshes, true);
+  if (lassoTarget) { showToast("Animal deslaçado!"); lassoTarget = null; lassoLine.visible = false; return; }
+  const hitsA = raycaster.intersectObjects(animals.filter(a => a.mesh.visible).map(a => a.mesh), true);
   if (hitsA.length > 0 && hitsA[0].distance < 11) {
     let obj = hitsA[0].object;
     while (obj && !obj.userData.animalRef && obj.parent !== scene) obj = obj.parent;
     const found = animals.find(a => a.mesh === obj);
-    if (found) {
-      lassoTarget = found;
-      lassoLine.visible = true;
-      showToast("Você laçou o animal!");
-    }
+    if (found) { lassoTarget = found; lassoLine.visible = true; showToast("Você laçou o animal!"); }
   }
 }
 
-// === CONTROLES ===
 const keys = {};
 let joyVec = { x: 0, y: 0 }, lookTouchId = null, lastTouchX = 0, lastTouchY = 0;
-
 function setupControls() {
   window.addEventListener("keydown", (e) => {
-    const k = e.key.toLowerCase();
-    keys[k] = true;
-    if (k === "e") handleHorseAction();
-    if (k === "r") handleDismount();
-    if (k === " ") handleJump();
-    if (k === "g") toggleInventory();
+    const k = e.key.toLowerCase(); keys[k] = true;
+    if (k === "e") handleHorseAction(); if (k === "r") handleDismount(); if (k === " ") handleJump(); if (k === "g") toggleInventory();
   });
   window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
-
   renderer.domElement.addEventListener("contextmenu", (e) => { e.preventDefault(); tryLassoOrInteract(true); });
   if (deviceMode === "pc") {
     renderer.domElement.addEventListener("mousedown", (e) => {
@@ -832,8 +722,7 @@ function setupControls() {
     });
     window.addEventListener("mousemove", (e) => {
       if (document.pointerLockElement === renderer.domElement && !invOpen) {
-        player.yaw -= e.movementX * 0.0028;
-        player.pitch = Math.max(-0.95, Math.min(0.85, player.pitch - e.movementY * 0.0025));
+        player.yaw -= e.movementX * 0.0028; player.pitch = Math.max(-0.95, Math.min(0.85, player.pitch - e.movementY * 0.0025));
       }
     });
   } else {
@@ -842,36 +731,20 @@ function setupControls() {
     zone.addEventListener("touchmove", (e) => { e.preventDefault(); moveJoy(e.touches[0]); }, { passive: false });
     zone.addEventListener("touchend", () => { joyVec = { x: 0, y: 0 }; knob.style.transform = "translate(0px, 0px)"; });
     function moveJoy(t) {
-      const r = zone.getBoundingClientRect();
-      let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
-      const maxR = 44, d = Math.hypot(dx, dy);
-      if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
-      knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      joyVec.x = dx / maxR; joyVec.y = dy / maxR;
+      const r = zone.getBoundingClientRect(); let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+      const maxR = 44, d = Math.hypot(dx, dy); if (d > maxR) { dx = (dx / d) * maxR; dy = (dy / d) * maxR; }
+      knob.style.transform = `translate(${dx}px, ${dy}px)`; joyVec.x = dx / maxR; joyVec.y = dy / maxR;
     }
-
-    const lookZone = document.getElementById("look-zone");
-    let touchMoved = false;
-    lookZone.addEventListener("touchstart", (e) => {
-      const t = e.changedTouches[0];
-      lookTouchId = t.identifier; lastTouchX = t.clientX; lastTouchY = t.clientY; touchMoved = false;
-    }, { passive: true });
+    const lookZone = document.getElementById("look-zone"); let touchMoved = false;
+    lookZone.addEventListener("touchstart", (e) => { const t = e.changedTouches[0]; lookTouchId = t.identifier; lastTouchX = t.clientX; lastTouchY = t.clientY; touchMoved = false; }, { passive: true });
     lookZone.addEventListener("touchmove", (e) => {
-      for (const t of e.changedTouches) {
-        if (t.identifier === lookTouchId) {
-          const dx = t.clientX - lastTouchX, dy = t.clientY - lastTouchY;
-          if (Math.hypot(dx, dy) > 3) touchMoved = true;
-          player.yaw -= dx * 0.006;
-          player.pitch = Math.max(-0.95, Math.min(0.85, player.pitch - dy * 0.005));
-          lastTouchX = t.clientX; lastTouchY = t.clientY;
-        }
+      for (const t of e.changedTouches) if (t.identifier === lookTouchId) {
+        const dx = t.clientX - lastTouchX, dy = t.clientY - lastTouchY; if (Math.hypot(dx, dy) > 3) touchMoved = true;
+        player.yaw -= dx * 0.006; player.pitch = Math.max(-0.95, Math.min(0.85, player.pitch - dy * 0.005));
+        lastTouchX = t.clientX; lastTouchY = t.clientY;
       }
     }, { passive: true });
-    lookZone.addEventListener("touchend", () => {
-      if (!touchMoved) tryLassoOrInteract(false);
-      lookTouchId = null;
-    });
-
+    lookZone.addEventListener("touchend", () => { if (!touchMoved) tryLassoOrInteract(false); lookTouchId = null; });
     document.getElementById("btn-horse").addEventListener("touchstart", (e) => { e.preventDefault(); handleHorseAction(); });
     document.getElementById("btn-dismount").addEventListener("touchstart", (e) => { e.preventDefault(); handleDismount(); });
     document.getElementById("btn-jump").addEventListener("touchstart", (e) => { e.preventDefault(); handleJump(); });
@@ -881,118 +754,76 @@ function setupControls() {
 function handleHorseAction() {
   if (!player.mounted) {
     if (Math.hypot(player.x - localHorsePos.x, player.z - localHorsePos.z) < 4.8) {
-      player.mounted = true; player.galloping = false;
-      localHorseObj.visible = false;
-      mountedHorseWorldObj.visible = true;
-      fpHandsObj.visible = true;
+      player.mounted = true; player.galloping = false; localHorseObj.visible = false; mountedHorseWorldObj.visible = true; fpHandsObj.visible = true;
       if (lassoTarget && lassoTarget.isLocalHorse) { lassoTarget = null; lassoLine.visible = false; }
       showToast("Você subiu no cavalo!");
     } else showToast("Chegue perto do cavalo para subir");
-  } else {
-    player.galloping = !player.galloping;
-    document.getElementById("btn-horse").classList.toggle("active", player.galloping);
-  }
+  } else { player.galloping = !player.galloping; document.getElementById("btn-horse").classList.toggle("active", player.galloping); }
 }
 function handleDismount() {
   if (player.mounted) {
-    player.mounted = false; player.galloping = false;
-    mountedHorseWorldObj.visible = false;
-    fpHandsObj.visible = false;
+    player.mounted = false; player.galloping = false; mountedHorseWorldObj.visible = false; fpHandsObj.visible = false;
     document.getElementById("btn-horse").classList.remove("active");
-    localHorsePos.x = player.x + Math.sin(player.yaw) * 1.8;
-    localHorsePos.z = player.z + Math.cos(player.yaw) * 1.8;
-    localHorsePos.yaw = player.yaw + Math.PI;
-    localHorseObj.position.set(localHorsePos.x, 0, localHorsePos.z);
-    localHorseObj.rotation.y = localHorsePos.yaw;
-    localHorseObj.visible = true;
+    localHorsePos.x = player.x + Math.sin(player.yaw) * 1.8; localHorsePos.z = player.z + Math.cos(player.yaw) * 1.8; localHorsePos.yaw = player.yaw + Math.PI;
+    localHorseObj.position.set(localHorsePos.x, 0, localHorsePos.z); localHorseObj.rotation.y = localHorsePos.yaw; localHorseObj.visible = true;
   }
 }
-function handleJump() {
-  if (player.onGround) { player.vy = player.mounted ? 11.5 : 8.2; player.onGround = false; }
-}
+function handleJump() { if (player.onGround) { player.vy = player.mounted ? 11.5 : 8.2; player.onGround = false; } }
 
-// === COLISÃO & CICLO ===
 function resolveCollisions(nx, nz, rad) {
   for (const c of colliders) {
     if (c.active === false) continue;
     const dx = nx - c.x, dz = nz - c.z, dist = Math.hypot(dx, dz), minDist = c.r + rad;
-    if (dist < minDist && dist > 0.001) {
-      nx = c.x + (dx / dist) * minDist;
-      nz = c.z + (dz / dist) * minDist;
-    }
+    if (dist < minDist && dist > 0.001) { nx = c.x + (dx / dist) * minDist; nz = c.z + (dz / dist) * minDist; }
   }
   return [Math.max(-110, Math.min(110, nx)), Math.max(-110, Math.min(110, nz))];
 }
 function triggerDayNightTransition(newIsDay) { transitioning = true; transProgress = 0; targetIsDay = newIsDay; player.sleeping = false; }
 function updateCycle(dt) {
   if (transitioning) {
-    transProgress += dt * 0.9;
-    const t = Math.min(transProgress, 1);
+    transProgress += dt * 0.9; const t = Math.min(transProgress, 1);
     const sky = new THREE.Color(targetIsDay ? 0x0b132b : 0xd8c3a5).lerp(new THREE.Color(targetIsDay ? 0xd8c3a5 : 0x0b132b), t);
     scene.background = sky; scene.fog.color.copy(sky);
-    sunLight.intensity = targetIsDay ? (0.15 + 1.0 * t) : (1.15 - 1.0 * t);
-    hemiLight.intensity = targetIsDay ? (0.25 + 0.65 * t) : (0.9 - 0.65 * t);
+    sunLight.intensity = targetIsDay ? (0.15 + 1.0 * t) : (1.15 - 1.0 * t); hemiLight.intensity = targetIsDay ? (0.25 + 0.65 * t) : (0.9 - 0.65 * t);
     if (t >= 1) { transitioning = false; isDay = targetIsDay; cycleTimer = 0; showToast(isDay ? "☀️ Amanheceu!" : "🌙 Anoiteceu!"); }
     return;
   }
-  cycleTimer += dt;
-  if (cycleTimer >= CYCLE_DURATION) triggerDayNightTransition(!isDay);
+  cycleTimer += dt; if (cycleTimer >= CYCLE_DURATION) triggerDayNightTransition(!isDay);
   const rem = Math.max(0, Math.ceil(CYCLE_DURATION - cycleTimer));
   document.getElementById("time-badge").textContent = (isDay ? "☀️ Dia " : "🌙 Noite ") + String(Math.floor(rem / 60)).padStart(2, "0") + ":" + String(rem % 60).padStart(2, "0");
-
   player.sleeping = Math.hypot(player.x - sleepCirclePos.x, player.z - sleepCirclePos.z) < sleepCirclePos.radius;
   const msgEl = document.getElementById("sleep-msg");
   if (player.sleeping) {
     if (!isMultiplayer) { msgEl.style.display = "none"; triggerDayNightTransition(!isDay); }
-    else {
-      if (Object.values(remotePlayers).every(r => r.sleeping)) {
-        msgEl.style.display = "none"; broadcast({ type: 'sleep_advance', isDay: !isDay }); triggerDayNightTransition(!isDay);
-      } else { msgEl.style.display = "block"; msgEl.textContent = "Aguardando todos os jogadores dormir"; }
-    }
+    else if (Object.values(remotePlayers).every(r => r.sleeping)) { msgEl.style.display = "none"; broadcast({ type: 'sleep_advance', isDay: !isDay }); triggerDayNightTransition(!isDay); }
+    else { msgEl.style.display = "block"; msgEl.textContent = "Aguardando todos os jogadores dormir"; }
   } else msgEl.style.display = "none";
 }
 
-// === LOOP PRINCIPAL ===
 let lastTime = performance.now(), netTick = 0, cleanupTick = 0;
 function enterGame() {
-  document.getElementById("menu-screen").classList.add("hidden");
-  document.getElementById("mp-screen").classList.add("hidden");
-  document.getElementById("hud").classList.remove("hidden");
-  if (deviceMode === "pc") document.getElementById("pc-tutorial").classList.remove("hidden");
-  else document.getElementById("mobile-controls").classList.remove("hidden");
-  if (!scene) initThree();
-  setupControls();
-  gameStarted = true;
-  lastTime = performance.now();
-  requestAnimationFrame(animate);
+  document.getElementById("menu-screen").classList.add("hidden"); document.getElementById("mp-screen").classList.add("hidden"); document.getElementById("hud").classList.remove("hidden");
+  if (deviceMode === "pc") document.getElementById("pc-tutorial").classList.remove("hidden"); else document.getElementById("mobile-controls").classList.remove("hidden");
+  if (!scene) initThree(); setupControls(); gameStarted = true; lastTime = performance.now(); requestAnimationFrame(animate);
 }
-
 function animate(now) {
   requestAnimationFrame(animate);
-  const dt = Math.min((now - lastTime) / 1000, 0.05);
-  lastTime = now;
+  const dt = Math.min((now - lastTime) / 1000, 0.05); lastTime = now;
 
   let forward = 0, strafe = 0;
   if (!invOpen) {
-    if (keys["w"] || keys["arrowup"]) forward += 1;
-    if (keys["s"] || keys["arrowdown"]) forward -= 1;
-    if (keys["a"] || keys["arrowleft"]) strafe -= 1;
-    if (keys["d"] || keys["arrowright"]) strafe += 1;
+    if (keys["w"] || keys["arrowup"]) forward += 1; if (keys["s"] || keys["arrowdown"]) forward -= 1;
+    if (keys["a"] || keys["arrowleft"]) strafe -= 1; if (keys["d"] || keys["arrowright"]) strafe += 1;
     if (Math.abs(joyVec.y) > 0.08 || Math.abs(joyVec.x) > 0.08) { forward -= joyVec.y; strafe += joyVec.x; }
   }
-
   const moving = Math.hypot(forward, strafe) > 0.05;
   const speed = player.mounted ? (player.galloping ? 17 : 10.5) : 6.2;
-
   if (moving) {
     const len = Math.hypot(forward, strafe); forward /= len; strafe /= len;
     const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
-    const nx = player.x + (-sinY * forward + cosY * strafe) * speed * dt;
-    const nz = player.z + (-cosY * forward - sinY * strafe) * speed * dt;
-    [player.x, player.z] = resolveCollisions(nx, nz, player.mounted ? 1.1 : 0.6);
+    [player.x, player.z] = resolveCollisions(player.x + (-sinY * forward + cosY * strafe) * speed * dt, player.z + (-cosY * forward - sinY * strafe) * speed * dt, player.mounted ? 1.1 : 0.6);
     player.animPhase += dt * (player.mounted ? (player.galloping ? 14 : 9) : 8);
   }
-
   player.vy -= 24 * dt; player.y += player.vy * dt;
   if (player.y <= 0) { player.y = 0; player.vy = 0; player.onGround = true; }
 
@@ -1001,7 +832,12 @@ function animate(now) {
   camera.position.set(player.x, player.y + eyeHeight + bob, player.z);
   camera.rotation.order = "YXZ"; camera.rotation.y = player.yaw; camera.rotation.x = player.pitch;
 
-  // Cavalo montado fica NO MUNDO (NÃO inclina quando você olha para baixo!)
+  // Atualiza linha verde de pré-visualização ao equipar cercado/porteira
+  if (equippedKind && previewMesh) {
+    previewMesh.position.set(player.x - Math.sin(player.yaw) * 4.5, 0.7, player.z - Math.cos(player.yaw) * 4.5);
+    previewMesh.rotation.y = player.yaw;
+  }
+
   if (player.mounted && mountedHorseWorldObj) {
     mountedHorseWorldObj.position.set(player.x, player.y, player.z);
     mountedHorseWorldObj.rotation.y = player.yaw + Math.PI;
@@ -1010,30 +846,22 @@ function animate(now) {
     legs[0].rotation.x = s; legs[3].rotation.x = s; legs[1].rotation.x = -s; legs[2].rotation.x = -s;
   }
 
-  // Atualiza animal laçado + corda visual
   if (lassoTarget) {
-    const dx = player.x - lassoTarget.x, dz = player.z - lassoTarget.z;
-    const dist = Math.hypot(dx, dz);
+    const dx = player.x - lassoTarget.x, dz = player.z - lassoTarget.z, dist = Math.hypot(dx, dz);
     if (dist > 3.2) {
-      const pullSpeed = Math.min(8.5, dist * 2.2);
-      const ax = lassoTarget.x + (dx / dist) * pullSpeed * dt;
-      const az = lassoTarget.z + (dz / dist) * pullSpeed * dt;
-      [lassoTarget.x, lassoTarget.z] = resolveCollisions(ax, az, 0.75);
-      lassoTarget.yaw = Math.atan2(dx, dz);
-      lassoTarget.phase += dt * 10;
+      const pull = Math.min(8.5, dist * 2.2);
+      [lassoTarget.x, lassoTarget.z] = resolveCollisions(lassoTarget.x + (dx / dist) * pull * dt, lassoTarget.z + (dz / dist) * pull * dt, 0.75);
+      lassoTarget.yaw = Math.atan2(dx, dz); lassoTarget.phase += dt * 10;
       const ls = Math.sin(lassoTarget.phase) * 0.45;
       if (lassoTarget.mesh.userData.legs) {
         lassoTarget.mesh.userData.legs[0].rotation.x = ls; lassoTarget.mesh.userData.legs[3].rotation.x = ls;
         lassoTarget.mesh.userData.legs[1].rotation.x = -ls; lassoTarget.mesh.userData.legs[2].rotation.x = -ls;
       }
     }
-    lassoTarget.mesh.position.set(lassoTarget.x, 0, lassoTarget.z);
-    lassoTarget.mesh.rotation.y = lassoTarget.yaw;
+    lassoTarget.mesh.position.set(lassoTarget.x, 0, lassoTarget.z); lassoTarget.mesh.rotation.y = lassoTarget.yaw;
     if (lassoTarget.isLocalHorse) { localHorsePos.x = lassoTarget.x; localHorsePos.z = lassoTarget.z; }
-
-    const posArr = lassoLine.geometry.attributes.position.array;
-    posArr[0] = player.x; posArr[1] = player.y + 1.35; posArr[2] = player.z;
-    posArr[3] = lassoTarget.x; posArr[4] = 1.05; posArr[5] = lassoTarget.z;
+    const arr = lassoLine.geometry.attributes.position.array;
+    arr[0] = player.x; arr[1] = player.y + 1.35; arr[2] = player.z; arr[3] = lassoTarget.x; arr[4] = 1.05; arr[5] = lassoTarget.z;
     lassoLine.geometry.attributes.position.needsUpdate = true;
   }
 
@@ -1043,19 +871,20 @@ function animate(now) {
     netTick += dt;
     if (netTick > 0.08) {
       netTick = 0;
-      broadcast({ type: 'state', x: player.x, y: player.y, z: player.z, yaw: player.yaw, mounted: player.mounted, moving, sleeping: player.sleeping });
+      broadcast({
+        type: 'state', x: player.x, y: player.y, z: player.z, yaw: player.yaw, mounted: player.mounted, moving, sleeping: player.sleeping,
+        hx: localHorsePos.x, hz: localHorsePos.z, hyaw: localHorsePos.yaw,
+        lx: lassoTarget ? lassoTarget.x : null, lz: lassoTarget ? lassoTarget.z : null, lyaw: lassoTarget ? lassoTarget.yaw : 0
+      });
     }
     cleanupTick += dt;
     if (cleanupTick > 1.5) {
-      cleanupTick = 0;
-      const tNow = performance.now();
+      cleanupTick = 0; const tNow = performance.now();
       Object.keys(remotePlayers).forEach(id => { if (tNow - remotePlayers[id].lastSeen > 3500) removeRemotePlayer(id); });
     }
   }
-
   renderer.render(scene, camera);
 }
 </script>
 </body>
 </html>
-</div>
