@@ -11,24 +11,23 @@
   body, html { width: 100%; height: 100%; overflow: hidden; background: #1a2634; font-family: system-ui, -apple-system, sans-serif; color: #fff; }
   canvas { display: block; width: 100%; height: 100%; }
 
-  /* Telas de Menu */
   .overlay {
     position: fixed; inset: 0; z-index: 50;
-    background: linear-gradient(135deg, rgba(20,35,28,0.92), rgba(45,35,22,0.92));
+    background: linear-gradient(135deg, rgba(28,18,12,0.92), rgba(55,34,18,0.92));
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 20px; text-align: center;
   }
   .hidden { display: none !important; }
-  h1 { font-size: clamp(2.2rem, 7vw, 3.8rem); letter-spacing: 2px; color: #f6d365; text-shadow: 0 4px 14px rgba(0,0,0,0.6); margin-bottom: 8px; }
-  p.sub { color: #d8e2dc; margin-bottom: 24px; font-size: 1rem; max-width: 420px; }
+  h1 { font-size: clamp(2.2rem, 7vw, 3.8rem); letter-spacing: 3px; color: #f6d365; text-shadow: 0 4px 14px rgba(0,0,0,0.7); margin-bottom: 8px; }
+  p.sub { color: #e8dcc8; margin-bottom: 24px; font-size: 1rem; max-width: 420px; }
   .btn-group { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 300px; }
   button.menu-btn {
     padding: 14px 20px; font-size: 1.05rem; font-weight: 700; border: none; border-radius: 12px;
-    background: #e09f3e; color: #1b1b1b; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.35);
-    transition: transform 0.1s, background 0.2s;
+    background: #d9822b; color: #1b120b; cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    transition: transform 0.1s;
   }
   button.menu-btn:active { transform: scale(0.96); }
-  button.menu-btn.secondary { background: #335c67; color: #fff; }
+  button.menu-btn.secondary { background: #3b5249; color: #fff; }
   input.code-input {
     padding: 12px; font-size: 1.3rem; text-align: center; letter-spacing: 4px; text-transform: uppercase;
     border-radius: 10px; border: 2px solid #f6d365; background: rgba(0,0,0,0.45); color: #fff; width: 100%; max-width: 300px; margin-bottom: 10px;
@@ -38,7 +37,6 @@
     color: #fff; font-size: 0.9rem; max-width: 340px; word-break: break-word; display: none;
   }
 
-  /* HUD */
   #hud { position: fixed; inset: 0; pointer-events: none; z-index: 20; }
   #pc-tutorial {
     position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
@@ -69,7 +67,6 @@
     font-size: 0.8rem; max-width: 90%; display: none; text-align: center;
   }
 
-  /* Controles Celular */
   #mobile-controls { position: fixed; inset: 0; pointer-events: none; z-index: 30; }
   #joystick-zone {
     position: fixed; bottom: 22px; left: 22px; width: 126px; height: 126px;
@@ -94,14 +91,13 @@
     display: flex; align-items: center; justify-content: center; cursor: pointer;
     box-shadow: 0 4px 10px rgba(0,0,0,0.4);
   }
-  .circle-btn.jump-btn { font-size: 0.85rem; font-weight: 800; background: rgba(51, 92, 103, 0.75); }
-  .circle-btn:active { transform: scale(0.92); background: rgba(224,159,62,0.85); }
+  .circle-btn.jump-btn { font-size: 0.85rem; font-weight: 800; background: rgba(59, 82, 73, 0.8); }
+  .circle-btn:active { transform: scale(0.92); background: rgba(217,130,43,0.85); }
   .circle-btn.active { background: rgba(76, 175, 80, 0.8); border-color: #b7ffba; }
 </style>
 </head>
 <body>
 
-<!-- Tela 1: Escolha de Dispositivo -->
 <div id="device-screen" class="overlay">
   <h1>CAVALEMTION</h1>
   <p class="sub">Escolha como você está jogando:</p>
@@ -111,17 +107,15 @@
   </div>
 </div>
 
-<!-- Tela 2: Menu Principal -->
 <div id="menu-screen" class="overlay hidden">
   <h1>CAVALEMTION</h1>
-  <p class="sub">Campo aberto, cavalos, obstáculos, estábulo e multiplayer crossplay!</p>
+  <p class="sub">Edição Fronteira: cavalos realistas, sela detalhada, colisão e multiplayer sem clones!</p>
   <div class="btn-group">
     <button class="menu-btn" onclick="startSolo()">Jogar Sozinho</button>
     <button class="menu-btn secondary" onclick="showMultiplayer()">Multiplayer</button>
   </div>
 </div>
 
-<!-- Tela 3: Multiplayer -->
 <div id="mp-screen" class="overlay hidden">
   <h1>MULTIPLAYER</h1>
   <p class="sub">Crie uma sala ou digite o código de 6 caracteres do seu amigo.</p>
@@ -134,7 +128,6 @@
   <div id="net-error"></div>
 </div>
 
-<!-- HUD do Jogo -->
 <div id="hud" class="hidden">
   <div id="time-badge">☀️ Dia 07:00</div>
   <div id="room-badge" class="hidden">Sala: ------</div>
@@ -146,7 +139,6 @@
   <div id="hud-error"></div>
 </div>
 
-<!-- Controles Mobile -->
 <div id="mobile-controls" class="hidden">
   <div id="look-zone"></div>
   <div id="joystick-zone"><div id="joystick-knob"></div></div>
@@ -159,16 +151,16 @@
 <script>
 // === CONFIGURAÇÃO GERAL ===
 const ROOM_PREFIX = "CVLMT2026_";
-const CYCLE_DURATION = 420; // 7 minutos = 420 segundos para cada fase (dia ou noite)
+const CYCLE_DURATION = 420; // 7 min dia / 7 min noite
 let deviceMode = "pc";
 let isMultiplayer = false;
 let isHost = false;
 let roomCode = "";
 
-// === ESTADO DO REDE (PEERJS) ===
+// === REDE (PEERJS) COM LIMPEZA ANTI-CLONE ===
 let peer = null;
-let connections = {}; // peerId -> DataConnection
-let remotePlayers = {}; // peerId -> { group, horseGroup, body, legs, sleeping, pos, rotY, mounted, speed, phase }
+let connections = {};
+let remotePlayers = {}; // peerId -> { mesh, sleeping, phase, lastSeen }
 
 function showNetError(msg) {
   const e1 = document.getElementById("net-error");
@@ -210,14 +202,22 @@ function createPeerInstance(id) {
   });
 }
 
+function leaveGracefully() {
+  if (!isMultiplayer || !peer) return;
+  try {
+    broadcast({ type: 'player_left', id: peer.id });
+    Object.values(connections).forEach(c => { try { c.close(); } catch(e){} });
+    peer.destroy();
+  } catch (e) {}
+}
+window.addEventListener("beforeunload", leaveGracefully);
+window.addEventListener("pagehide", leaveGracefully);
+
 function setupConnection(conn) {
   conn.on('open', () => {
     connections[conn.peer] = conn;
     showToast("Usuario Entrou no jogo");
     conn.send({ type: 'welcome', isDay, cycleTimer });
-    if (isHost) {
-      broadcast({ type: 'peer_list', peers: Object.keys(connections) });
-    }
   });
 
   conn.on('data', (data) => {
@@ -225,11 +225,13 @@ function setupConnection(conn) {
     if (data.type === 'state') {
       updateRemotePlayer(conn.peer, data);
       if (isHost) {
-        data.from = conn.peer;
         broadcastExcept(conn.peer, { type: 'relay_state', payload: data, id: conn.peer });
       }
     } else if (data.type === 'relay_state') {
-      if (data.id !== peer.id) updateRemotePlayer(data.id, data.payload);
+      if (peer && data.id !== peer.id) updateRemotePlayer(data.id, data.payload);
+    } else if (data.type === 'player_left') {
+      removeRemotePlayer(data.id);
+      if (isHost) broadcastExcept(data.id, data);
     } else if (data.type === 'welcome' || data.type === 'time_sync') {
       isDay = data.isDay;
       cycleTimer = data.cycleTimer;
@@ -241,6 +243,7 @@ function setupConnection(conn) {
   conn.on('close', () => {
     removeRemotePlayer(conn.peer);
     delete connections[conn.peer];
+    if (isHost) broadcast({ type: 'player_left', id: conn.peer });
   });
 
   conn.on('error', (err) => {
@@ -263,18 +266,15 @@ function chooseDevice(mode) {
   document.getElementById("device-screen").classList.add("hidden");
   document.getElementById("menu-screen").classList.remove("hidden");
 }
-
 function showMultiplayer() {
   document.getElementById("menu-screen").classList.add("hidden");
   document.getElementById("mp-screen").classList.remove("hidden");
   document.getElementById("net-error").style.display = "none";
 }
-
 function backToMenu() {
   document.getElementById("mp-screen").classList.add("hidden");
   document.getElementById("menu-screen").classList.remove("hidden");
 }
-
 function startSolo() {
   isMultiplayer = false;
   enterGame();
@@ -284,10 +284,8 @@ function createRoom() {
   isMultiplayer = true;
   isHost = true;
   roomCode = randomCode(6);
-  const fullId = ROOM_PREFIX + roomCode;
   document.getElementById("net-error").style.display = "none";
-
-  peer = createPeerInstance(fullId);
+  peer = createPeerInstance(ROOM_PREFIX + roomCode);
   peer.on('open', () => {
     enterGame();
     document.getElementById("room-badge").textContent = "Sala: " + roomCode;
@@ -307,7 +305,6 @@ function joinRoom() {
   isHost = false;
   roomCode = code;
   document.getElementById("net-error").style.display = "none";
-
   peer = createPeerInstance(undefined);
   peer.on('open', () => {
     const conn = peer.connect(ROOM_PREFIX + roomCode, { serialization: 'json', reliable: true });
@@ -319,84 +316,89 @@ function joinRoom() {
   peer.on('error', (err) => showNetError(err.message || err.type || String(err)));
 }
 
-// === CENA 3D (THREE.JS) ===
+// === CENA 3D ESTILO RED DEAD ===
 let scene, camera, renderer, sunLight, hemiLight;
-let isDay = true;
-let cycleTimer = 0;
-let transitioning = false;
-let transProgress = 0;
-let targetIsDay = true;
+let isDay = true, cycleTimer = 0, transitioning = false, transProgress = 0, targetIsDay = true;
 
-// Jogador local
 const player = {
-  x: 0, y: 0, z: 12,
-  vy: 0,
-  yaw: 0, pitch: 0,
-  onGround: true,
-  mounted: false,
-  galloping: false,
-  sleeping: false,
-  animPhase: 0
+  x: 0, y: 0, z: 14, vy: 0, yaw: 0, pitch: 0,
+  onGround: true, mounted: false, galloping: false, sleeping: false, animPhase: 0
 };
 
-// Cavalo local (visível quando você está fora dele)
 let localHorseObj = null;
-const localHorsePos = { x: 4, z: 8, yaw: Math.PI / 2 };
+const localHorsePos = { x: 4, z: 9, yaw: Math.PI / 2 };
+let fpHorseRig = null; // Pescoço do cavalo + mãos segurando rédeas na 1ª pessoa
 
-// Objetos do mundo
 const sleepCirclePos = { x: -16, z: -12, radius: 3.2 };
 let sleepCircleMesh = null;
-const obstacles = [];
+const colliders = []; // { x, z, r } para colisão real com casas, árvores e estábulo
 let gameStarted = false;
 
 function initThree() {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x87ceeb);
-  scene.fog = new THREE.FogExp2(0x87ceeb, 0.0085);
+  scene.background = new THREE.Color(0xd8c3a5);
+  scene.fog = new THREE.FogExp2(0xd8c3a5, 0.0072);
 
-  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 220);
+  camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 240);
+  scene.add(camera);
 
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
   document.body.appendChild(renderer.domElement);
 
-  hemiLight = new THREE.HemisphereLight(0xffffff, 0x4b7040, 0.85);
+  hemiLight = new THREE.HemisphereLight(0xfff1d6, 0x5c6b3f, 0.9);
   scene.add(hemiLight);
 
-  sunLight = new THREE.DirectionalLight(0xfff4d6, 1.0);
-  sunLight.position.set(40, 60, 20);
+  sunLight = new THREE.DirectionalLight(0xffdfb0, 1.15);
+  sunLight.position.set(45, 55, 25);
   scene.add(sunLight);
 
-  // Chão (campo aberto)
-  const groundGeo = new THREE.PlaneGeometry(240, 240);
-  const groundMat = new THREE.MeshLambertMaterial({ color: 0x5f8f45 });
-  const ground = new THREE.Mesh(groundGeo, groundMat);
+  // Terreno de pradaria dourada
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(240, 240),
+    new THREE.MeshLambertMaterial({ color: 0x7a8a47 })
+  );
   ground.rotation.x = -Math.PI / 2;
   scene.add(ground);
 
-  // Casinhas de interior
-  createHouse(18, -14, 0xc8a97e, 0x8b4513);
-  createHouse(32, -2, 0xd8c3a5, 0x7a3e2e);
-  createHouse(-30, 14, 0xc9b79c, 0x6b4423);
+  // Estrada de terra estilizada
+  const road = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.5, 160),
+    new THREE.MeshLambertMaterial({ color: 0xa67c52 })
+  );
+  road.rotation.x = -Math.PI / 2;
+  road.position.set(0, 0.02, -20);
+  scene.add(road);
 
-  // Estábulo pequeno para dormir
+  // Casas estilo Velho Oeste com varanda e janelas
+  createWesternHouse(19, -14, 0xb08456, 0x5e341d);
+  createWesternHouse(32, -2, 0xc49a6c, 0x6b3220);
+  createWesternHouse(-32, 16, 0xa87e53, 0x4f2c18);
+
+  // Estábulo para dormir
   createStable(-16, -12);
 
-  // Área de obstáculos de cavalo
-  for (let i = 0; i < 4; i++) {
-    createObstacle(0, -10 - i * 11);
-  }
+  // Obstáculos de salto
+  for (let i = 0; i < 4; i++) createObstacle(0, -10 - i * 12);
 
-  // Árvores simples estilizadas
-  const treeCoords = [[-22, 18], [26, 20], [-36, -18], [38, -22], [12, 30], [-8, 32], [28, 34]];
-  treeCoords.forEach(([tx, tz]) => createTree(tx, tz));
+  // Árvores orgânicas (não quadradas)
+  const treeCoords = [
+    [-22, 18], [26, 20], [-36, -18], [38, -22], [12, 30], [-8, 32],
+    [28, 34], [-20, -28], [14, -36], [-42, 4], [44, 14]
+  ];
+  treeCoords.forEach(([tx, tz]) => createOrganicTree(tx, tz));
 
-  // Cavalo local estilizado
-  localHorseObj = buildHorseRig(0x8b5a2b);
+  // Cavalo local estilizado + sela linda
+  localHorseObj = buildHorseRig(0x6e3f23);
   localHorseObj.position.set(localHorsePos.x, 0, localHorsePos.z);
   localHorseObj.rotation.y = localHorsePos.yaw;
   scene.add(localHorseObj);
+
+  // Rig de 1ª pessoa: pescoço/orelhas do cavalo + mãos segurando rédeas (sem tampar a tela)
+  fpHorseRig = buildFirstPersonHorseRig(0x6e3f23);
+  fpHorseRig.visible = false;
+  camera.add(fpHorseRig);
 
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -405,136 +407,210 @@ function initThree() {
   });
 }
 
-function createHouse(x, z, wallColor, roofColor) {
+function createWesternHouse(x, z, wallColor, roofColor) {
   const g = new THREE.Group();
-  const walls = new THREE.Mesh(new THREE.BoxGeometry(7, 4.2, 6), new THREE.MeshLambertMaterial({ color: wallColor }));
-  walls.position.y = 2.1;
-  g.add(walls);
+  const wallMat = new THREE.MeshLambertMaterial({ color: wallColor });
+  const trimMat = new THREE.MeshLambertMaterial({ color: 0x4a2e19 });
 
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.8, 4), new THREE.MeshLambertMaterial({ color: roofColor }));
-  roof.position.y = 5.6;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.2, 6.2), wallMat);
+  body.position.y = 2.1;
+  g.add(body);
+
+  // Varanda frontal de madeira
+  const porch = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.35, 2.2), trimMat);
+  porch.position.set(0, 0.18, 4.1);
+  g.add(porch);
+
+  [-3.2, 3.2].forEach(px => {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.2, 8), trimMat);
+    post.position.set(px, 1.75, 4.9);
+    g.add(post);
+  });
+
+  const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.25, 2.6), new THREE.MeshLambertMaterial({ color: roofColor }));
+  porchRoof.position.set(0, 3.25, 4.1);
+  porchRoof.rotation.x = 0.18;
+  g.add(porchRoof);
+
+  // Telhado inclinado + chaminé
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.6, 4), new THREE.MeshLambertMaterial({ color: roofColor }));
+  roof.position.y = 5.45;
   roof.rotation.y = Math.PI / 4;
   g.add(roof);
 
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.4, 0.2), new THREE.MeshLambertMaterial({ color: 0x4a2f1b }));
-  door.position.set(0, 1.2, 3.05);
+  const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.85, 2.2, 0.85), new THREE.MeshLambertMaterial({ color: 0x6c6c6c }));
+  chimney.position.set(-2.1, 5.8, -1.2);
+  g.add(chimney);
+
+  // Porta e janelas
+  const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.3, 0.18), trimMat);
+  door.position.set(0, 1.3, 3.12);
   g.add(door);
+
+  const winMat = new THREE.MeshLambertMaterial({ color: 0xfff3c4, emissive: 0x332811 });
+  [-2.1, 2.1].forEach(wx => {
+    const win = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.16), winMat);
+    win.position.set(wx, 2.3, 3.12);
+    g.add(win);
+  });
 
   g.position.set(x, 0, z);
   scene.add(g);
+  colliders.push({ x, z, r: 4.5 });
 }
 
 function createStable(x, z) {
   const g = new THREE.Group();
-  // Chão de madeira do estábulo
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(10, 0.2, 8), new THREE.MeshLambertMaterial({ color: 0x6f4e37 }));
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.2, 8.5), new THREE.MeshLambertMaterial({ color: 0x6f4e37 }));
   floor.position.y = 0.1;
   g.add(floor);
 
-  // Paredes laterais e fundo
-  const wallMat = new THREE.MeshLambertMaterial({ color: 0x8b5a2b });
-  const back = new THREE.Mesh(new THREE.BoxGeometry(10, 3.6, 0.4), wallMat);
-  back.position.set(0, 1.8, -3.8);
-  g.add(back);
+  const wallMat = new THREE.MeshLambertMaterial({ color: 0x7d4e2a });
+  const back = new THREE.Mesh(new THREE.BoxGeometry(10.5, 3.8, 0.4), wallMat); back.position.set(0, 1.9, -4.0); g.add(back);
+  const left = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.8, 8.5), wallMat); left.position.set(-5.0, 1.9, 0); g.add(left);
+  const right = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.8, 8.5), wallMat); right.position.set(5.0, 1.9, 0); g.add(right);
 
-  const left = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.6, 8), wallMat);
-  left.position.set(-4.8, 1.8, 0);
-  g.add(left);
-
-  const right = new THREE.Mesh(new THREE.BoxGeometry(0.4, 3.6, 8), wallMat);
-  right.position.set(4.8, 1.8, 0);
-  g.add(right);
-
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(11, 0.5, 9), new THREE.MeshLambertMaterial({ color: 0x4d2f18 }));
-  roof.position.y = 3.8;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.45, 9.5), new THREE.MeshLambertMaterial({ color: 0x452814 }));
+  roof.position.y = 3.9;
   g.add(roof);
 
-  // Cama dentro do estábulo
+  // Cama aconchegante
   const bedBase = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.5, 3.2), new THREE.MeshLambertMaterial({ color: 0x3b2615 }));
   bedBase.position.set(0, 0.35, -1.6);
   g.add(bedBase);
-
-  const blanket = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.3, 2.2), new THREE.MeshLambertMaterial({ color: 0x2a6f97 }));
+  const blanket = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.3, 2.2), new THREE.MeshLambertMaterial({ color: 0x9b2226 }));
   blanket.position.set(0, 0.7, -1.1);
   g.add(blanket);
-
   const pillow = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.25, 0.6), new THREE.MeshLambertMaterial({ color: 0xf4f1de }));
   pillow.position.set(0, 0.72, -2.7);
   g.add(pillow);
 
-  // Círculo verde no chão para dormir
-  const ringGeo = new THREE.RingGeometry(sleepCirclePos.radius - 0.35, sleepCirclePos.radius, 32);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0x2ecc71, side: THREE.DoubleSide });
-  sleepCircleMesh = new THREE.Mesh(ringGeo, ringMat);
+  const ringGeo = new THREE.RingGeometry(sleepCirclePos.radius - 0.35, sleepCirclePos.radius, 36);
+  sleepCircleMesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x2ecc71, side: THREE.DoubleSide }));
   sleepCircleMesh.rotation.x = -Math.PI / 2;
   sleepCircleMesh.position.set(0, 0.24, 0.2);
   g.add(sleepCircleMesh);
 
   g.position.set(x, 0, z);
   scene.add(g);
+  // Colisão nas paredes laterais e fundo (deixando a frente aberta para entrar)
+  colliders.push({ x: x - 5, z, r: 1.4 }, { x: x + 5, z, r: 1.4 }, { x, z: z - 4, r: 2.1 });
 }
 
 function createObstacle(x, z) {
   const g = new THREE.Group();
-  const postMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  const barMat = new THREE.MeshLambertMaterial({ color: 0xd62828 });
-
-  const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.5, 0.35), postMat);
-  p1.position.set(-3, 0.75, 0);
-  const p2 = p1.clone();
-  p2.position.x = 3;
-
-  const bar = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.22, 0.22), barMat);
-  bar.position.set(0, 1.05, 0);
-
+  const postMat = new THREE.MeshLambertMaterial({ color: 0xf1faee });
+  const barMat = new THREE.MeshLambertMaterial({ color: 0xb5651d });
+  const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 1.5, 8), postMat); p1.position.set(-3, 0.75, 0);
+  const p2 = p1.clone(); p2.position.x = 3;
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 6.2, 8), barMat);
+  bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.05, 0);
   g.add(p1, p2, bar);
   g.position.set(x, 0, z);
   scene.add(g);
-  obstacles.push({ x, z, halfW: 3.1, height: 1.1 });
 }
 
-function createTree(x, z) {
+function createOrganicTree(x, z) {
   const g = new THREE.Group();
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 3.2, 6), new THREE.MeshLambertMaterial({ color: 0x5c3d2e }));
-  trunk.position.y = 1.6;
-  const leaves = new THREE.Mesh(new THREE.ConeGeometry(2.2, 4.6, 7), new THREE.MeshLambertMaterial({ color: 0x2d6a4f }));
-  leaves.position.y = 4.6;
-  g.add(trunk, leaves);
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.28, 0.48, 3.6, 10),
+    new THREE.MeshLambertMaterial({ color: 0x543825 })
+  );
+  trunk.position.y = 1.8;
+  g.add(trunk);
+
+  const leafMat1 = new THREE.MeshLambertMaterial({ color: 0x2d5a3b });
+  const leafMat2 = new THREE.MeshLambertMaterial({ color: 0x3b7349 });
+  const c1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 1), leafMat1); c1.position.set(0, 4.3, 0);
+  const c2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5, 1), leafMat2); c2.position.set(0.9, 5.1, 0.5);
+  const c3 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.4, 1), leafMat2); c3.position.set(-0.9, 4.8, -0.4);
+  g.add(c1, c2, c3);
+
   g.position.set(x, 0, z);
   scene.add(g);
+  colliders.push({ x, z, r: 0.9 });
 }
 
-// Rig estilizado de cavalo com patas animáveis
+// === CAVALO REDESIGN (ARREDONDADO, NATURAL E COM SELA LINDA) ===
 function buildHorseRig(colorHex) {
   const g = new THREE.Group();
-  const mat = new THREE.MeshLambertMaterial({ color: colorHex });
-  const darkMat = new THREE.MeshLambertMaterial({ color: 0x2b1b12 });
+  const coatMat = new THREE.MeshLambertMaterial({ color: colorHex });
+  const maneMat = new THREE.MeshLambertMaterial({ color: 0x1e130c });
+  const hoofMat = new THREE.MeshLambertMaterial({ color: 0x1a1a1a });
+  const leatherMat = new THREE.MeshLambertMaterial({ color: 0x3d2314 });
+  const blanketMat = new THREE.MeshLambertMaterial({ color: 0x9b2226 });
+  const goldMat = new THREE.MeshLambertMaterial({ color: 0xd4a373 });
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.9, 2.3), mat);
-  body.position.y = 1.45;
-  g.add(body);
+  // Tronco arredondado
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.58, 1.9, 14), coatMat);
+  torso.rotation.x = Math.PI / 2;
+  torso.position.y = 1.48;
+  g.add(torso);
 
-  const neck = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 0.6), mat);
-  neck.position.set(0, 2.05, 1.05);
-  neck.rotation.x = 0.35;
+  const chest = new THREE.Mesh(new THREE.SphereGeometry(0.58, 14, 12), coatMat);
+  chest.position.set(0, 1.5, 0.9);
+  g.add(chest);
+
+  const rump = new THREE.Mesh(new THREE.SphereGeometry(0.6, 14, 12), coatMat);
+  rump.position.set(0, 1.52, -0.9);
+  g.add(rump);
+
+  // Sela linda com manta vermelha e detalhe dourado
+  const blanket = new THREE.Mesh(new THREE.CylinderGeometry(0.61, 0.61, 0.95, 14, 1, false, -0.9, 1.8), blanketMat);
+  blanket.rotation.z = Math.PI / 2;
+  blanket.position.set(0, 1.53, 0.05);
+  g.add(blanket);
+
+  const saddleSeat = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.72), leatherMat);
+  saddleSeat.position.set(0, 2.02, 0.05);
+  g.add(saddleSeat);
+
+  const pommel = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 0.28, 10), goldMat);
+  pommel.position.set(0, 2.18, 0.34);
+  g.add(pommel);
+
+  // Pescoço curvado e cabeça elegante
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.4, 1.25, 12), coatMat);
+  neck.position.set(0, 2.18, 1.12);
+  neck.rotation.x = 0.52;
   g.add(neck);
 
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.95), mat);
-  head.position.set(0, 2.45, 1.45);
+  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 0.22), maneMat);
+  mane.position.set(0, 2.32, 0.92);
+  mane.rotation.x = 0.52;
+  g.add(mane);
+
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.85, 12), coatMat);
+  head.position.set(0, 2.66, 1.62);
+  head.rotation.x = Math.PI / 2 + 0.28;
   g.add(head);
 
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.9, 0.2), darkMat);
-  tail.position.set(0, 1.3, -1.25);
-  tail.rotation.x = -0.3;
+  const muzzle = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 10), maneMat);
+  muzzle.position.set(0, 2.52, 2.02);
+  g.add(muzzle);
+
+  [-0.14, 0.14].forEach(ex => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.24, 8), coatMat);
+    ear.position.set(ex, 2.95, 1.38);
+    g.add(ear);
+  });
+
+  // Cauda fluida
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.15, 10), maneMat);
+  tail.position.set(0, 1.15, -1.52);
+  tail.rotation.x = 0.25;
   g.add(tail);
 
-  const legCoords = [[-0.36, 0.85], [0.36, 0.85], [-0.36, -0.85], [0.36, -0.85]];
+  // 4 patas arredondadas articuladas
+  const legCoords = [[-0.32, 0.82], [0.32, 0.82], [-0.32, -0.82], [0.32, -0.82]];
   const legs = legCoords.map(([lx, lz]) => {
     const pivot = new THREE.Group();
-    pivot.position.set(lx, 1.1, lz);
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.1, 0.24), mat);
-    leg.position.y = -0.55;
-    pivot.add(leg);
+    pivot.position.set(lx, 1.18, lz);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 1.05, 10), coatMat);
+    leg.position.y = -0.52;
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.16, 10), hoofMat);
+    hoof.position.y = -1.08;
+    pivot.add(leg, hoof);
     g.add(pivot);
     return pivot;
   });
@@ -543,28 +619,79 @@ function buildHorseRig(colorHex) {
   return g;
 }
 
-// Rig estilizado de jogador remoto
+// Pescoço e cabeça do cavalo + mãos segurando rédeas na 1ª pessoa (visão limpa!)
+function buildFirstPersonHorseRig(colorHex) {
+  const g = new THREE.Group();
+  const coatMat = new THREE.MeshLambertMaterial({ color: colorHex });
+  const maneMat = new THREE.MeshLambertMaterial({ color: 0x1e130c });
+  const skinMat = new THREE.MeshLambertMaterial({ color: 0xe6b89c });
+  const reinMat = new THREE.MeshLambertMaterial({ color: 0x2f1c11 });
+
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 0.9, 12), coatMat);
+  neck.position.set(0, -0.78, -1.15);
+  neck.rotation.x = -0.58;
+  g.add(neck);
+
+  const mane = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.72, 0.12), maneMat);
+  mane.position.set(0, -0.62, -1.02);
+  mane.rotation.x = -0.58;
+  g.add(mane);
+
+  [-0.1, 0.1].forEach(ex => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.18, 8), coatMat);
+    ear.position.set(ex, -0.32, -1.42);
+    g.add(ear);
+  });
+
+  // Mãos do personagem segurando as rédeas
+  const handL = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), skinMat);
+  handL.position.set(-0.14, -0.52, -0.68);
+  const handR = handL.clone();
+  handR.position.x = 0.14;
+  g.add(handL, handR);
+
+  const reinL = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.75, 6), reinMat);
+  reinL.position.set(-0.13, -0.49, -1.02);
+  reinL.rotation.x = Math.PI / 2 - 0.15;
+  const reinR = reinL.clone();
+  reinR.position.x = 0.13;
+  g.add(reinL, reinR);
+
+  return g;
+}
+
+// Personagem remoto estilizado (chapéu de cowboy + corpo articulado)
 function buildPlayerRig() {
   const root = new THREE.Group();
   const bodyGroup = new THREE.Group();
-  const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.4), new THREE.MeshLambertMaterial({ color: 0x3a86ff }));
-  shirt.position.y = 1.25;
-  bodyGroup.add(shirt);
+  const shirtMat = new THREE.MeshLambertMaterial({ color: 0x355c7d });
+  const skinMat = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
+  const hatMat = new THREE.MeshLambertMaterial({ color: 0x3d2314 });
+  const pantMat = new THREE.MeshLambertMaterial({ color: 0x2a2420 });
 
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshLambertMaterial({ color: 0xf1c27d }));
-  head.position.y = 2.0;
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.24, 0.85, 10), shirtMat);
+  torso.position.y = 1.28;
+  bodyGroup.add(torso);
+
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), skinMat);
+  head.position.y = 1.96;
   bodyGroup.add(head);
 
-  const legMat = new THREE.MeshLambertMaterial({ color: 0x2b2d42 });
-  const lLeg = new THREE.Group(); lLeg.position.set(-0.18, 0.8, 0);
-  const lMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.8, 0.26), legMat); lMesh.position.y = -0.4; lLeg.add(lMesh);
-  const rLeg = new THREE.Group(); rLeg.position.set(0.18, 0.8, 0);
-  const rMesh = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.8, 0.26), legMat); rMesh.position.y = -0.4; rLeg.add(rMesh);
+  const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 14), hatMat);
+  hatBrim.position.y = 2.15;
+  const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.24, 12), hatMat);
+  hatTop.position.y = 2.28;
+  bodyGroup.add(hatBrim, hatTop);
+
+  const lLeg = new THREE.Group(); lLeg.position.set(-0.14, 0.85, 0);
+  const lMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.82, 8), pantMat); lMesh.position.y = -0.41; lLeg.add(lMesh);
+  const rLeg = new THREE.Group(); rLeg.position.set(0.14, 0.85, 0);
+  const rMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.82, 8), pantMat); rMesh.position.y = -0.41; rLeg.add(rMesh);
 
   bodyGroup.add(lLeg, rLeg);
   root.add(bodyGroup);
 
-  const horse = buildHorseRig(0x9c6644);
+  const horse = buildHorseRig(0x8d5b36);
   horse.visible = false;
   root.add(horse);
 
@@ -576,16 +703,17 @@ function updateRemotePlayer(id, data) {
   if (!remotePlayers[id]) {
     const mesh = buildPlayerRig();
     scene.add(mesh);
-    remotePlayers[id] = { mesh, sleeping: false, phase: 0 };
+    remotePlayers[id] = { mesh, sleeping: false, phase: 0, lastSeen: performance.now() };
   }
   const rp = remotePlayers[id];
+  rp.lastSeen = performance.now();
   rp.mesh.position.set(data.x, data.y, data.z);
   rp.mesh.rotation.y = data.yaw;
   rp.sleeping = !!data.sleeping;
 
   const { bodyGroup, horse, pLegs } = rp.mesh.userData;
   horse.visible = !!data.mounted;
-  bodyGroup.position.y = data.mounted ? 1.05 : 0;
+  bodyGroup.position.y = data.mounted ? 1.15 : 0;
 
   if (data.moving) {
     rp.phase += 0.25;
@@ -612,11 +740,10 @@ function removeRemotePlayer(id) {
   }
 }
 
-// === CONTROLES (PC & CELULAR) ===
+// === CONTROLES ===
 const keys = {};
 let joyVec = { x: 0, y: 0 };
-let lookTouchId = null;
-let lastTouchX = 0, lastTouchY = 0;
+let lookTouchId = null, lastTouchX = 0, lastTouchY = 0;
 
 function setupControls() {
   window.addEventListener("keydown", (e) => {
@@ -637,55 +764,42 @@ function setupControls() {
     window.addEventListener("mousemove", (e) => {
       if (document.pointerLockElement === renderer.domElement) {
         player.yaw -= e.movementX * 0.0028;
-        player.pitch = Math.max(-0.9, Math.min(0.9, player.pitch - e.movementY * 0.0025));
+        player.pitch = Math.max(-0.85, Math.min(0.85, player.pitch - e.movementY * 0.0025));
       }
     });
   } else {
-    // Joystick virtual
     const zone = document.getElementById("joystick-zone");
     const knob = document.getElementById("joystick-knob");
     zone.addEventListener("touchstart", (e) => { e.preventDefault(); moveJoy(e.touches[0]); }, { passive: false });
     zone.addEventListener("touchmove", (e) => { e.preventDefault(); moveJoy(e.touches[0]); }, { passive: false });
-    zone.addEventListener("touchend", () => {
-      joyVec = { x: 0, y: 0 };
-      knob.style.transform = "translate(0px, 0px)";
-    });
+    zone.addEventListener("touchend", () => { joyVec = { x: 0, y: 0 }; knob.style.transform = "translate(0px, 0px)"; });
 
     function moveJoy(touch) {
       const rect = zone.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      let dx = touch.clientX - cx;
-      let dy = touch.clientY - cy;
-      const maxR = 44;
-      const dist = Math.hypot(dx, dy);
+      let dx = touch.clientX - (rect.left + rect.width / 2);
+      let dy = touch.clientY - (rect.top + rect.height / 2);
+      const maxR = 44, dist = Math.hypot(dx, dy);
       if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      joyVec.x = dx / maxR;
-      joyVec.y = dy / maxR;
+      joyVec.x = dx / maxR; joyVec.y = dy / maxR;
     }
 
-    // Arrastar lado direito para olhar
     const lookZone = document.getElementById("look-zone");
     lookZone.addEventListener("touchstart", (e) => {
       const t = e.changedTouches[0];
-      lookTouchId = t.identifier;
-      lastTouchX = t.clientX;
-      lastTouchY = t.clientY;
+      lookTouchId = t.identifier; lastTouchX = t.clientX; lastTouchY = t.clientY;
     }, { passive: true });
     lookZone.addEventListener("touchmove", (e) => {
       for (const t of e.changedTouches) {
         if (t.identifier === lookTouchId) {
           player.yaw -= (t.clientX - lastTouchX) * 0.006;
-          player.pitch = Math.max(-0.9, Math.min(0.9, player.pitch - (t.clientY - lastTouchY) * 0.005));
-          lastTouchX = t.clientX;
-          lastTouchY = t.clientY;
+          player.pitch = Math.max(-0.85, Math.min(0.85, player.pitch - (t.clientY - lastTouchY) * 0.005));
+          lastTouchX = t.clientX; lastTouchY = t.clientY;
         }
       }
     }, { passive: true });
     lookZone.addEventListener("touchend", () => { lookTouchId = null; });
 
-    // Botões Mobile
     document.getElementById("btn-horse").addEventListener("touchstart", (e) => { e.preventDefault(); handleHorseAction(); });
     document.getElementById("btn-dismount").addEventListener("touchstart", (e) => { e.preventDefault(); handleDismount(); });
     document.getElementById("btn-jump").addEventListener("touchstart", (e) => { e.preventDefault(); handleJump(); });
@@ -694,18 +808,16 @@ function setupControls() {
 
 function handleHorseAction() {
   if (!player.mounted) {
-    // Subir no cavalo se estiver perto
-    const dist = Math.hypot(player.x - localHorsePos.x, player.z - localHorsePos.z);
-    if (dist < 4.5) {
+    if (Math.hypot(player.x - localHorsePos.x, player.z - localHorsePos.z) < 4.8) {
       player.mounted = true;
       player.galloping = false;
       localHorseObj.visible = false;
-      showToast("Você subiu no cavalo!");
+      fpHorseRig.visible = true;
+      showToast("Você montou no cavalo!");
     } else {
       showToast("Chegue perto do cavalo para subir");
     }
   } else {
-    // Correr/alternar galope com o cavalo
     player.galloping = !player.galloping;
     document.getElementById("btn-horse").classList.toggle("active", player.galloping);
   }
@@ -715,6 +827,7 @@ function handleDismount() {
   if (player.mounted) {
     player.mounted = false;
     player.galloping = false;
+    fpHorseRig.visible = false;
     document.getElementById("btn-horse").classList.remove("active");
     localHorsePos.x = player.x + Math.sin(player.yaw) * 1.8;
     localHorsePos.z = player.z + Math.cos(player.yaw) * 1.8;
@@ -734,61 +847,42 @@ function handleJump() {
 
 // === DIA / NOITE & DORMIR ===
 function triggerDayNightTransition(newIsDay) {
-  transitioning = true;
-  transProgress = 0;
-  targetIsDay = newIsDay;
-  player.sleeping = false;
+  transitioning = true; transProgress = 0; targetIsDay = newIsDay; player.sleeping = false;
 }
 
 function updateCycle(dt) {
   if (transitioning) {
     transProgress += dt * 0.9;
     const t = Math.min(transProgress, 1);
-    const sky = new THREE.Color(targetIsDay ? 0x0b132b : 0x87ceeb).lerp(new THREE.Color(targetIsDay ? 0x87ceeb : 0x0b132b), t);
-    scene.background = sky;
-    scene.fog.color.copy(sky);
-    sunLight.intensity = targetIsDay ? (0.15 + 0.85 * t) : (1.0 - 0.85 * t);
-    hemiLight.intensity = targetIsDay ? (0.25 + 0.6 * t) : (0.85 - 0.6 * t);
+    const sky = new THREE.Color(targetIsDay ? 0x0b132b : 0xd8c3a5).lerp(new THREE.Color(targetIsDay ? 0xd8c3a5 : 0x0b132b), t);
+    scene.background = sky; scene.fog.color.copy(sky);
+    sunLight.intensity = targetIsDay ? (0.15 + 1.0 * t) : (1.15 - 1.0 * t);
+    hemiLight.intensity = targetIsDay ? (0.25 + 0.65 * t) : (0.9 - 0.65 * t);
     if (t >= 1) {
-      transitioning = false;
-      isDay = targetIsDay;
-      cycleTimer = 0;
+      transitioning = false; isDay = targetIsDay; cycleTimer = 0;
       showToast(isDay ? "☀️ Amanheceu!" : "🌙 Anoiteceu!");
     }
     return;
   }
 
   cycleTimer += dt;
-  if (cycleTimer >= CYCLE_DURATION) {
-    triggerDayNightTransition(!isDay);
-  }
-
+  if (cycleTimer >= CYCLE_DURATION) triggerDayNightTransition(!isDay);
   const remaining = Math.max(0, Math.ceil(CYCLE_DURATION - cycleTimer));
-  const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
-  const ss = String(remaining % 60).padStart(2, "0");
-  document.getElementById("time-badge").textContent = (isDay ? "☀️ Dia " : "🌙 Noite ") + mm + ":" + ss;
+  document.getElementById("time-badge").textContent =
+    (isDay ? "☀️ Dia " : "🌙 Noite ") + String(Math.floor(remaining / 60)).padStart(2, "0") + ":" + String(remaining % 60).padStart(2, "0");
 
-  // Verifica se está no círculo verde do estábulo para dormir
-  const dBed = Math.hypot(player.x - sleepCirclePos.x, player.z - sleepCirclePos.z);
-  player.sleeping = dBed < sleepCirclePos.radius;
+  player.sleeping = Math.hypot(player.x - sleepCirclePos.x, player.z - sleepCirclePos.z) < sleepCirclePos.radius;
   const msgEl = document.getElementById("sleep-msg");
-
   if (player.sleeping) {
     if (!isMultiplayer) {
       msgEl.style.display = "none";
       triggerDayNightTransition(!isDay);
     } else {
       const remotes = Object.values(remotePlayers);
-      const allSleeping = remotes.every(r => r.sleeping);
-      if (allSleeping && remotes.length >= 0) {
+      if (remotes.every(r => r.sleeping)) {
         msgEl.style.display = "none";
-        if (isHost) {
-          broadcast({ type: 'sleep_advance', isDay: !isDay });
-          triggerDayNightTransition(!isDay);
-        } else {
-          broadcast({ type: 'sleep_advance', isDay: !isDay });
-          triggerDayNightTransition(!isDay);
-        }
+        broadcast({ type: 'sleep_advance', isDay: !isDay });
+        triggerDayNightTransition(!isDay);
       } else {
         msgEl.style.display = "block";
         msgEl.textContent = "Aguardando todos os jogadores dormir";
@@ -799,19 +893,30 @@ function updateCycle(dt) {
   }
 }
 
+// === COLISÃO COM OBJETOS ===
+function resolveCollisions(nx, nz) {
+  const pRad = player.mounted ? 1.1 : 0.6;
+  for (const c of colliders) {
+    const dx = nx - c.x, dz = nz - c.z;
+    const dist = Math.hypot(dx, dz);
+    const minDist = c.r + pRad;
+    if (dist < minDist && dist > 0.001) {
+      nx = c.x + (dx / dist) * minDist;
+      nz = c.z + (dz / dist) * minDist;
+    }
+  }
+  return [Math.max(-110, Math.min(110, nx)), Math.max(-110, Math.min(110, nz))];
+}
+
 // === LOOP PRINCIPAL ===
-let lastTime = performance.now();
-let netTick = 0;
+let lastTime = performance.now(), netTick = 0, cleanupTick = 0;
 
 function enterGame() {
   document.getElementById("menu-screen").classList.add("hidden");
   document.getElementById("mp-screen").classList.add("hidden");
   document.getElementById("hud").classList.remove("hidden");
-  if (deviceMode === "pc") {
-    document.getElementById("pc-tutorial").classList.remove("hidden");
-  } else {
-    document.getElementById("mobile-controls").classList.remove("hidden");
-  }
+  if (deviceMode === "pc") document.getElementById("pc-tutorial").classList.remove("hidden");
+  else document.getElementById("mobile-controls").classList.remove("hidden");
   if (!scene) initThree();
   setupControls();
   gameStarted = true;
@@ -824,68 +929,64 @@ function animate(now) {
   const dt = Math.min((now - lastTime) / 1000, 0.05);
   lastTime = now;
 
-  // Movimento
   let forward = 0, strafe = 0;
   if (keys["w"] || keys["arrowup"]) forward += 1;
   if (keys["s"] || keys["arrowdown"]) forward -= 1;
   if (keys["a"] || keys["arrowleft"]) strafe -= 1;
   if (keys["d"] || keys["arrowright"]) strafe += 1;
   if (Math.abs(joyVec.y) > 0.08 || Math.abs(joyVec.x) > 0.08) {
-    forward -= joyVec.y;
-    strafe += joyVec.x;
+    forward -= joyVec.y; strafe += joyVec.x;
   }
 
   const moving = Math.hypot(forward, strafe) > 0.05;
-  const speed = player.mounted ? (player.galloping ? 16.5 : 10.5) : 6.0;
+  const speed = player.mounted ? (player.galloping ? 17 : 10.5) : 6.2;
 
   if (moving) {
     const len = Math.hypot(forward, strafe);
     forward /= len; strafe /= len;
-    const sinY = Math.sin(player.yaw);
-    const cosY = Math.cos(player.yaw);
-    player.x += (-sinY * forward + cosY * strafe) * speed * dt;
-    player.z += (-cosY * forward - sinY * strafe) * speed * dt;
+    const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
+    const nx = player.x + (-sinY * forward + cosY * strafe) * speed * dt;
+    const nz = player.z + (-cosY * forward - sinY * strafe) * speed * dt;
+    [player.x, player.z] = resolveCollisions(nx, nz);
     player.animPhase += dt * (player.mounted ? (player.galloping ? 14 : 9) : 8);
   }
 
-  // Gravidade e pulo
   player.vy -= 24 * dt;
   player.y += player.vy * dt;
-  if (player.y <= 0) {
-    player.y = 0;
-    player.vy = 0;
-    player.onGround = true;
-  }
+  if (player.y <= 0) { player.y = 0; player.vy = 0; player.onGround = true; }
 
-  // Limite do campo aberto
-  player.x = Math.max(-110, Math.min(110, player.x));
-  player.z = Math.max(-110, Math.min(110, player.z));
-
-  // Câmera em primeira pessoa com leve balanço realista ao andar/cavalgar
   const eyeHeight = player.mounted ? 2.85 : 1.75;
-  const bob = moving && player.onGround ? Math.sin(player.animPhase) * (player.mounted ? 0.14 : 0.06) : 0;
+  const bob = moving && player.onGround ? Math.sin(player.animPhase) * (player.mounted ? 0.13 : 0.05) : 0;
   camera.position.set(player.x, player.y + eyeHeight + bob, player.z);
   camera.rotation.order = "YXZ";
   camera.rotation.y = player.yaw;
   camera.rotation.x = player.pitch;
 
-  // Ciclo Dia / Noite
+  // Animação suave do pescoço e mãos no cavalo
+  if (fpHorseRig && fpHorseRig.visible) {
+    fpHorseRig.position.y = moving ? Math.sin(player.animPhase * 1.1) * 0.035 : 0;
+  }
+
   updateCycle(dt);
 
-  // Enviar posição no multiplayer
-  netTick += dt;
-  if (isMultiplayer && netTick > 0.08) {
-    netTick = 0;
-    broadcast({
-      type: 'state',
-      x: player.x,
-      y: player.y,
-      z: player.z,
-      yaw: player.yaw,
-      mounted: player.mounted,
-      moving,
-      sleeping: player.sleeping
-    });
+  // Sincronização multiplayer + limpeza de quem saiu sem avisar (anti-clone)
+  if (isMultiplayer) {
+    netTick += dt;
+    if (netTick > 0.08) {
+      netTick = 0;
+      broadcast({
+        type: 'state', x: player.x, y: player.y, z: player.z,
+        yaw: player.yaw, mounted: player.mounted, moving, sleeping: player.sleeping
+      });
+    }
+    cleanupTick += dt;
+    if (cleanupTick > 1.5) {
+      cleanupTick = 0;
+      const tNow = performance.now();
+      Object.keys(remotePlayers).forEach(id => {
+        if (tNow - remotePlayers[id].lastSeen > 3500) removeRemotePlayer(id);
+      });
+    }
   }
 
   renderer.render(scene, camera);
